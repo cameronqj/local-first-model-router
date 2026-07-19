@@ -13,7 +13,7 @@ from typing import Any, Optional
 
 import httpx
 
-from local_first_model_router.embedding import QUERY_PREFIX
+from local_first_model_router.embedding import QUERY_PREFIX, knn_prediction
 
 
 def cosine(left: list[float], right: list[float]) -> float:
@@ -45,24 +45,8 @@ def predict(
     exclude: Optional[int] = None,
     k: int = 7,
 ) -> tuple[str, float]:
-    neighbors = sorted(
-        (
-            (cosine(vector, other), label, index)
-            for index, (label, other) in enumerate(examples)
-            if index != exclude
-        ),
-        reverse=True,
-    )[: min(k, len(examples) - (1 if exclude is not None else 0))]
-    votes: dict[str, float] = {}
-    for score, label, _ in neighbors:
-        votes[label] = votes.get(label, 0.0) + max(score, 0.0)
-    label = max(votes, key=votes.get)
-    per_label: dict[str, float] = {}
-    for score, neighbor_label, _ in neighbors:
-        per_label[neighbor_label] = max(per_label.get(neighbor_label, -1.0), score)
-    ordered = sorted(per_label.values(), reverse=True)
-    margin = ordered[0] - ordered[1] if len(ordered) > 1 else 0.0
-    return label, max(0.0, margin)
+    label, _, margin = knn_prediction(examples, vector, k=k, exclude=exclude)
+    return label, margin
 
 
 def pav_calibration(points: list[tuple[float, bool]]) -> list[dict[str, float]]:
@@ -94,6 +78,8 @@ def fingerprint(payload: dict[str, Any]) -> str:
 
 def run(base_url: str, model: str, cases_path: Path, output: Path, *, timeout: float, k: int) -> dict[str, Any]:
     cases = json.loads(cases_path.read_text(encoding="utf-8"))
+    if k <= 0 or k > len(cases):
+        raise ValueError("k must be positive and no greater than the development example count")
     examples: list[tuple[str, list[float]]] = []
     with httpx.Client(timeout=timeout) as client:
         for case in cases:

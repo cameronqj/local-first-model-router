@@ -62,6 +62,39 @@ def _fingerprint(value: Any) -> str:
     return f"sha256:{hashlib.sha256(rendered).hexdigest()}"
 
 
+def _artifact_fingerprint(payload: dict[str, Any]) -> str:
+    stable = {key: value for key, value in payload.items() if key not in {"generated_at", "fingerprint"}}
+    return _fingerprint(stable)
+
+
+def knn_prediction(
+    examples: list[tuple[str, list[float]]],
+    vector: list[float],
+    *,
+    k: int,
+    exclude: Optional[int] = None,
+) -> tuple[str, dict[str, float], float]:
+    """Return vote label, top-k per-label similarities, and their margin."""
+
+    neighbors = sorted(
+        (
+            (_cosine(vector, other), label, index)
+            for index, (label, other) in enumerate(examples)
+            if index != exclude
+        ),
+        reverse=True,
+    )[: min(k, len(examples) - (1 if exclude is not None else 0))]
+    votes: dict[str, float] = {}
+    similarities: dict[str, float] = {}
+    for score, label, _ in neighbors:
+        votes[label] = votes.get(label, 0.0) + max(score, 0.0)
+        similarities[label] = max(similarities.get(label, -1.0), score)
+    label = max(votes, key=votes.get)
+    ordered = sorted(similarities.values(), reverse=True)
+    margin = ordered[0] - ordered[1] if len(ordered) > 1 else 0.0
+    return label, similarities, max(0.0, margin)
+
+
 class EmbeddingClassifier:
     """Direct client for a local embeddings endpoint; it never calls the router.
 
@@ -101,8 +134,9 @@ class EmbeddingClassifier:
         self._prototype_vectors: Optional[dict[str, list[float]]] = None
         self._examples: list[tuple[str, list[float]]] = []
         self._calibration: list[dict[str, float]] = []
+        self.knn_k = 7
         self.artifact_path = artifact_path
-        self.fingerprint = _fingerprint({"prototypes": self.prototypes, "prefixes": [QUERY_PREFIX, DOCUMENT_PREFIX]})
+        self.fingerprint = _fingerprint({"prototypes": self.prototypes, "prefixes": [QUERY_PREFIX, DOCUMENT_PREFIX], "k": self.knn_k})
         if artifact_path:
             self._load_artifact(Path(artifact_path))
 
@@ -118,6 +152,12 @@ class EmbeddingClassifier:
             ]
             if not self._examples:
                 raise ValueError("embedding artifact contains no examples")
+            artifact_k = payload.get("k", 7)
+            if isinstance(artifact_k, bool) or not isinstance(artifact_k, int) or artifact_k <= 0:
+                raise ValueError("embedding artifact k must be a positive integer")
+            if artifact_k > len(self._examples):
+                raise ValueError("embedding artifact k exceeds example count")
+            self.knn_k = artifact_k
             if not {label for label, _ in self._examples}.issubset({"routine", "complex", "unknown"}):
                 raise ValueError("embedding artifact contains an unknown route label")
             dimensions = {len(vector) for _, vector in self._examples}
@@ -127,9 +167,13 @@ class EmbeddingClassifier:
                 {"max_margin": float(item["max_margin"]), "probability": float(item["probability"])}
                 for item in payload.get("calibration", [])
             ]
-            self.fingerprint = str(payload.get("fingerprint") or _fingerprint(payload))
+            computed_fingerprint = _artifact_fingerprint(payload)
+            declared_fingerprint = payload.get("fingerprint")
+            if declared_fingerprint is not None and declared_fingerprint != computed_fingerprint:
+                raise ValueError("embedding artifact fingerprint does not match its contents")
+            self.fingerprint = computed_fingerprint
         except (OSError, json.JSONDecodeError, KeyError, TypeError, ValueError) as exc:
-            raise ValueError(f"invalid embedding artifact: {type(exc).__name__}") from exc
+            raise ValueError(f"invalid embedding artifact: {exc}") from exc
 
     def _embed(self, value: str, *, prefix: str = QUERY_PREFIX) -> list[float]:
         headers = {}
@@ -177,30 +221,28 @@ class EmbeddingClassifier:
             return scores
         return {label: _cosine(vector, prototype) for label, prototype in self._prototypes().items()}
 
-    def _knn_label(self, vector: list[float], *, k: int = 7) -> str:
+    def _knn_label(self, vector: list[float]) -> str:
         if not self._examples:
-            return max(self._score_labels(vector), key=self._score_labels(vector).get)
-        neighbors = sorted(
-            ((_cosine(vector, example), label) for label, example in self._examples),
-            reverse=True,
-        )[: min(k, len(self._examples))]
-        votes: dict[str, float] = {}
-        for score, label in neighbors:
-            votes[label] = votes.get(label, 0.0) + max(score, 0.0)
-        return max(votes, key=votes.get)
+            scores = self._score_labels(vector)
+            return max(scores, key=scores.get)
+        label, _, _ = knn_prediction(self._examples, vector, k=self.knn_k)
+        return label
 
     def classify(self, messages: Sequence[dict[str, Any]]) -> EmbeddingDecision:
         try:
             vector = self._embed(_message_text(messages))
             if self._examples and len(vector) != len(self._examples[0][1]):
                 raise ValueError("query embedding dimension does not match artifact")
-            similarities = {label: round(score, 6) for label, score in self._score_labels(vector).items()}
-            ordered = sorted(similarities.items(), key=lambda item: item[1], reverse=True)
-            top_label = self._knn_label(vector) if self._examples else ordered[0][0]
-            # For k-NN, use the class margin rather than a single prototype.
+            if self._examples:
+                top_label, raw_similarities, margin = knn_prediction(self._examples, vector, k=self.knn_k)
+                similarities = {label: round(score, 6) for label, score in raw_similarities.items()}
+            else:
+                similarities = {label: round(score, 6) for label, score in self._score_labels(vector).items()}
+                top_label = max(similarities, key=similarities.get)
+                top_similarity = similarities[top_label]
+                competitors = [score for label, score in similarities.items() if label != top_label]
+                margin = max(0.0, top_similarity - max(competitors, default=-1.0))
             top_similarity = similarities[top_label]
-            competitors = [score for label, score in similarities.items() if label != top_label]
-            margin = max(0.0, top_similarity - max(competitors, default=-1.0))
             confidence = self._calibrated_confidence(margin)
             routine_match = (
                 top_label == "routine"

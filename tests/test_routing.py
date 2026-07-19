@@ -114,6 +114,19 @@ def test_high_risk_coding_request_is_left_for_advisory_escalation():
     assert fast_path([{"role": "user", "content": "Refactor a production API client."}]) is None
 
 
+def test_small_rename_stays_on_coding_fast_path():
+    decision = fast_path([{"role": "user", "content": "Rename this function and update its callers."}])
+    assert decision is not None
+    assert decision.intent == "coding"
+    assert decision.recommended_tier == "local"
+
+
+def test_repository_tool_implementation_does_not_use_coding_fast_path():
+    assert fast_path(
+        [{"role": "user", "content": "Use repository tools to implement the requested change."}]
+    ) is None
+
+
 def test_explicit_model_override_wins(local_backend, remote_backend):
     router = Router(backends=[local_backend, remote_backend], classifier=FakeClassifier(decision()))
     plan = router.route([{"role": "user", "content": "hello"}], requested_model="local-model")

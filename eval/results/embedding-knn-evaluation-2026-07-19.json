@@ -1,6 +1,8 @@
 {
   "evaluation": "embedding-knn-routing",
   "schema_version": 1,
+  "k": 7,
+  "margin_semantics": "top-k vote-weighted label with per-label maximum cosine margin",
   "artifact_fingerprint": "sha256:0c5418f6f8321bd92259010389a7f82aca7c3a915ec6eaf0d45473d35e9d0b2d",
   "artifact_fixture_split": "development",
   "prompt_content_saved": false,

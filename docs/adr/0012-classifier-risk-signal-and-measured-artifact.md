@@ -15,6 +15,10 @@ The default embedding implementation is a prompt-prefixed local k-nearest
 neighbor artifact. Its calibration is fitted from the development split and
 its fingerprint is recorded in route audits and evaluation artifacts. Held-out
 cases are never used to fit the artifact or choose the production threshold.
+The artifact records `k`; serving reads and validates that value, rejects an
+artifact whose `k` exceeds its example count, and computes the fingerprint from
+the validated contents. Training and serving share the same top-k vote and
+per-label maximum-similarity margin calculation.
 
 ## Consequences
 

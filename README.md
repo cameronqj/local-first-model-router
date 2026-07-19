@@ -72,6 +72,19 @@ uses `task: classification | query:` inputs, records an artifact fingerprint,
 and treats missing or weak calibration as escalation. This is an advisory risk
 signal, not a model-quality ranking.
 
+`config.example.json` leaves `classifier.artifact_path` as `null` so the example
+starts without generated local data; that mode uses the weak prefixed-prototype
+bootstrap and the router's confidence gate escalates its uncertain signal. To
+reproduce the measured k-NN result, train an artifact locally and wire its path:
+
+```bash
+python3 eval/train_embedding_knn.py --model MODEL --output eval/artifacts/embedding-knn.json
+# set classifier.artifact_path to eval/artifacts/embedding-knn.json
+```
+
+The artifact directory is gitignored because embeddings are derived local
+evaluation data.
+
 Initial build tracking: [GitHub Issue #1](https://github.com/cameronqj/local-first-model-router/issues/1).
 
 ## Quick start

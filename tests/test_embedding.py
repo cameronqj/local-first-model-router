@@ -73,7 +73,7 @@ def test_embedding_artifact_is_versioned_and_uses_knn(tmp_path: Path):
     artifact = tmp_path / "knn.json"
     artifact.write_text(json.dumps({
         "artifact_type": "embedding_knn",
-        "fingerprint": "sha256:test-artifact",
+        "k": 3,
         "examples": [
             {"label": "routine", "vector": [1.0, 0.0, 0.0]},
             {"label": "routine", "vector": [0.9, 0.1, 0.0]},
@@ -91,4 +91,29 @@ def test_embedding_artifact_is_versioned_and_uses_knn(tmp_path: Path):
     )
     decision = classifier.classify([{"role": "user", "content": "simple"}])
     assert decision.action == "support_local"
-    assert classifier.fingerprint == "sha256:test-artifact"
+    assert classifier.knn_k == 3
+    assert classifier.fingerprint.startswith("sha256:")
+    second_artifact = tmp_path / "knn-k2.json"
+    second_artifact.write_text(artifact.read_text().replace('"k": 3', '"k": 2'))
+    second_classifier = EmbeddingClassifier(
+        base_url="http://embedding/v1",
+        model="embedding",
+        artifact_path=str(second_artifact),
+        client=embedding_client(vectors),
+    )
+    assert second_classifier.knn_k == 2
+    assert second_classifier.fingerprint != classifier.fingerprint
+
+
+def test_embedding_artifact_rejects_k_larger_than_examples(tmp_path: Path):
+    artifact = tmp_path / "invalid-knn.json"
+    artifact.write_text(json.dumps({
+        "artifact_type": "embedding_knn",
+        "k": 3,
+        "examples": [
+            {"label": "routine", "vector": [1.0, 0.0]},
+            {"label": "complex", "vector": [0.0, 1.0]},
+        ],
+    }))
+    with pytest.raises(ValueError, match="k exceeds example count"):
+        EmbeddingClassifier(base_url="http://embedding/v1", model="embedding", artifact_path=str(artifact))
