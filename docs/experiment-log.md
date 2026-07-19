@@ -44,3 +44,21 @@ file. Add reproducible aggregate results here after a live experiment.
   classifier prompt, but its intent boundary is not reliable enough to be an
   authority. Deterministic fast paths and conservative policy remain necessary.
 - **Artifact:** [`eval/results/qwen3-0.6b-q8_0.json`](../eval/results/qwen3-0.6b-q8_0.json).
+
+## 2026-07-18 — Qwen3 1.7B Q4 classifier comparison
+
+- **Endpoint/model:** `http://127.0.0.1:8801/v1`, `Qwen3-1.7B-Q4_K_M.gguf`.
+- **Same 12-case fixture, 256-token budget:** 11/12 schema-valid (`0.9167`),
+  4/11 valid intent matches (`0.3636`), mean latency 988.74 ms, maximum
+  latency 1581.20 ms.
+- **512-token follow-up:** still 11/12 schema-valid and 4/11 valid intent
+  matches (`0.3636`), mean latency 963.97 ms. More output budget did not improve
+  this fixture.
+- **Comparison:** Qwen3 0.6B Q8_0 scored 12/12 schema-valid and 5/12 intent
+  matches (`0.4167`) at 911.39 ms mean latency. On this narrow fixture, the
+  1.7B Q4 model does not justify replacing the current classifier based on
+  routing accuracy.
+- **Artifacts:** [`eval/results/qwen3-1.7b-q4_k_m.json`](../eval/results/qwen3-1.7b-q4_k_m.json)
+  and [`eval/results/qwen3-1.7b-q4_k_m-512.json`](../eval/results/qwen3-1.7b-q4_k_m-512.json).
+
+This is a small synthetic classifier fixture, not a model-quality leaderboard.
