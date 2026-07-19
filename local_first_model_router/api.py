@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import hashlib
 import hmac
 import json
+import logging
 import time
 from collections.abc import Iterator
 from copy import deepcopy
@@ -22,6 +24,21 @@ from .routing import Router
 
 _TOOL_AUTHORITY_HEADER = "x-local-first-tool-authority"
 _SESSION_HEADER = "x-local-first-session"
+
+_LOGGER = logging.getLogger("local_first_model_router.request_shape")
+
+
+def _session_source(body: dict[str, Any], session_header: Optional[str]) -> str:
+    """Which channel (if any) a harness used to supply a session id."""
+
+    if isinstance(session_header, str) and session_header:
+        return "header"
+    if isinstance(body.get("user"), str) and body.get("user"):
+        return "user_field"
+    router_options = body.get("router") if isinstance(body.get("router"), dict) else {}
+    if isinstance(router_options.get("session_id"), str) and router_options.get("session_id"):
+        return "router.session_id"
+    return "none"
 
 
 def _elapsed_ms(started: float) -> float:
@@ -265,6 +282,17 @@ class RouterService:
             ),
         )
         session_id = _session_id(body, session_header)
+        # Sanitized request-shape diagnostic: enough to see whether a harness
+        # supplies a session id (and whether it is stable across turns) without
+        # recording any message content. Emitted at DEBUG; use `serve --debug`.
+        if _LOGGER.isEnabledFor(logging.DEBUG):
+            _LOGGER.debug(
+                "request_shape endpoint=%s session_source=%s session_fp=%s body_keys=%s",
+                endpoint_capability,
+                _session_source(body, session_header),
+                hashlib.sha256(session_id.encode("utf-8")).hexdigest()[:12] if session_id else "-",
+                ",".join(sorted(k for k in body.keys())),
+            )
         effective_sensitivity = self.sensitivity_store.elevate(session_id, request_sensitivity)
 
         plan = self.router.route(
