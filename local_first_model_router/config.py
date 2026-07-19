@@ -5,13 +5,14 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Literal, Optional
 
 import httpx
 from dotenv import load_dotenv
 from pydantic import BaseModel, ConfigDict, Field
 
 from .api import RouterService
+from .audit import AuditRecorder, configure_logging
 from .backends import BackendTier, LlamaCppBackend, OpenAICompatibleBackend
 from .catalog import ModelCatalog, ModelRecord, discover_llama_models
 from .classifier import LocalClassifier
@@ -39,6 +40,14 @@ class ProviderConfig(EndpointConfig):
     tier: BackendTier
 
 
+class LoggingConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
+    audit_log_path: Optional[str] = "router-audit.jsonl"
+    debug: bool = False
+
+
 class RouterFileConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -50,6 +59,7 @@ class RouterFileConfig(BaseModel):
     classifier: Optional[ClassifierConfig] = None
     backends: list[ProviderConfig] = Field(default_factory=list)
     policy: dict[str, Any] = Field(default_factory=dict)
+    logging: LoggingConfig = Field(default_factory=LoggingConfig)
     catalog_refresh_seconds: float = Field(default=30.0, gt=0)
 
 
@@ -94,6 +104,11 @@ def _environment_config() -> dict[str, Any]:
         "classifier": classifier,
         "backends": backends,
         "policy": {"allow_remote": _env("ALLOW_REMOTE", "0") == "1"},
+        "logging": {
+            "level": _env("ROUTER_LOG_LEVEL", "INFO"),
+            "audit_log_path": _env("ROUTER_AUDIT_LOG_PATH", "router-audit.jsonl"),
+            "debug": _env("ROUTER_DEBUG", "0") == "1",
+        },
     }
 
 
@@ -132,10 +147,20 @@ def _discover(config: EndpointConfig, *, source: str, api_key: Optional[str]) ->
     return client, records
 
 
-def build_service(config_path: Optional[str] = None) -> RouterService:
+def build_service(
+    config_path: Optional[str] = None,
+    *,
+    log_level: Optional[str] = None,
+    audit_log_path: Optional[str] = None,
+    debug: Optional[bool] = None,
+) -> RouterService:
     """Construct a persistent service from generic local/provider configuration."""
 
     config = load_config(config_path)
+    effective_log_path = audit_log_path if audit_log_path is not None else config.logging.audit_log_path
+    effective_debug = debug if debug is not None else config.logging.debug
+    effective_level = log_level or ("DEBUG" if effective_debug else config.logging.level)
+    configure_logging(effective_level)
     classifier_config = config.classifier or ClassifierConfig(
         base_url=config.local.base_url, model=config.local.model
     )
@@ -175,7 +200,12 @@ def build_service(config_path: Optional[str] = None) -> RouterService:
         catalog_records.extend(records)
 
     policy = RouterPolicy(**config.policy)
-    router = Router(backends=backends, classifier=classifier, policy=policy)
+    router = Router(
+        backends=backends,
+        classifier=classifier,
+        policy=policy,
+        audit=AuditRecorder(debug=effective_debug, log_path=effective_log_path),
+    )
     catalog = ModelCatalog(refresh_seconds=config.catalog_refresh_seconds)
     catalog.replace(catalog_records)
     return RouterService(router=router, catalog=catalog)

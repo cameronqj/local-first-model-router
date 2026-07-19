@@ -76,3 +76,7 @@ model pin, and an `api_key_env` reference. Secret values are resolved only from
 the process environment or a gitignored `.env`; they are never stored in the
 JSON config, catalog, or route audit. The runtime can carry multiple cheap and
 premium providers without provider-specific CLI flags.
+
+Persistent serving writes sanitized route events to a local JSONL file by
+default. Debug mode increases operational diagnostics only; it does not enable
+raw prompt or response capture.

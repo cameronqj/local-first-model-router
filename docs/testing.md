@@ -39,3 +39,7 @@ The tiny classifier should be evaluated as a risk detector: report escalation
 recall for planning/architecture and false-escalation rate for routine requests.
 Quality ranking, cost savings, and end-to-end task success require separate
 benchmarks and are not established by routing tests.
+
+Use `python3 eval/run_classifier_eval.py` with a model-specific output path.
+The checked-in aggregate result is prompt- and response-redacted so others can
+repeat the same fixture against their preferred local model.

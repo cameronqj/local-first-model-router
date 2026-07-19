@@ -1,3 +1,5 @@
+import json
+
 from local_first_model_router.audit import AuditRecorder, RouteAudit, contains_sensitive_value
 
 
@@ -10,3 +12,15 @@ def test_default_audit_record_contains_safe_fields_only():
     rendered = str(recorder.diagnostics())
     assert "route-test" in rendered
     assert not contains_sensitive_value(recorder.diagnostics(), ["raw prompt", "api-key"])
+
+
+def test_sanitized_jsonl_audit_log_is_written(tmp_path):
+    path = tmp_path / "router-audit.jsonl"
+    recorder = AuditRecorder(log_path=str(path))
+    recorder.record(RouteAudit(
+        trace_id="route-file", intent="routine", complexity="low", confidence=0.9,
+        selected_tier="local", selected_model="local-model", reason_code="routine_local", fallback_used=False,
+    ))
+    line = json.loads(path.read_text().strip())
+    assert line["trace_id"] == "route-file"
+    assert "raw prompt" not in path.read_text()

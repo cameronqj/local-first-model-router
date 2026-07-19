@@ -31,3 +31,16 @@ file. Add reproducible aggregate results here after a live experiment.
   classifies empty non-tool assistant content as a provider error rather than a
   successful empty answer. This is a provider/budget behavior, not evidence of
   routing quality.
+
+## 2026-07-18 — Local classifier fixture evaluation
+
+- **Fixture:** 12 synthetic routing cases covering routine, coding, structured
+  extraction, tool use, planning, and architecture.
+- **Model:** `Qwen/Qwen3-0.6B-GGUF:Q8_0` via the local endpoint.
+- **Result:** 12/12 schema-valid (`1.0`), but only 5/12 expected intent matches
+  (`0.4167` accuracy over valid outputs); mean latency was 911.39 ms and max
+  latency was 1003.38 ms.
+- **Interpretation:** the model can produce the schema after the stricter
+  classifier prompt, but its intent boundary is not reliable enough to be an
+  authority. Deterministic fast paths and conservative policy remain necessary.
+- **Artifact:** [`eval/results/qwen3-0.6b-q8_0.json`](../eval/results/qwen3-0.6b-q8_0.json).

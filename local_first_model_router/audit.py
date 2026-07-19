@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import json
+import logging
 import secrets
 from collections.abc import Iterable
+from pathlib import Path
 from typing import Any, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -11,6 +14,18 @@ from pydantic import BaseModel, ConfigDict, Field
 
 def new_trace_id() -> str:
     return f"route-{secrets.token_hex(8)}"
+
+
+def configure_logging(level: str = "INFO") -> None:
+    """Configure sanitized process logging without touching request content."""
+
+    logger = logging.getLogger("local_first_model_router")
+    logger.setLevel(level.upper())
+    logger.propagate = False
+    if not logger.handlers:
+        handler = logging.StreamHandler()
+        handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s %(message)s"))
+        logger.addHandler(handler)
 
 
 class RouteAudit(BaseModel):
@@ -31,12 +46,23 @@ class RouteAudit(BaseModel):
 class AuditRecorder:
     """Keep sanitized events in memory; raw request bodies are never stored."""
 
-    def __init__(self, *, debug: bool = False) -> None:
+    def __init__(self, *, debug: bool = False, log_path: Optional[str] = None) -> None:
         self.debug = debug
+        self.log_path = log_path
+        self.logger = logging.getLogger("local_first_model_router.audit")
         self.events: list[RouteAudit] = []
 
     def record(self, event: RouteAudit) -> RouteAudit:
         self.events.append(event)
+        rendered = json.dumps(event.model_dump(), sort_keys=True)
+        self.logger.info("route_decision %s", rendered)
+        if self.log_path:
+            path = Path(self.log_path)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with path.open("a", encoding="utf-8") as handle:
+                handle.write(rendered + "\n")
+        if self.debug:
+            self.logger.debug("route_audit_event_recorded trace_id=%s reason_code=%s", event.trace_id, event.reason_code)
         return event
 
     def diagnostics(self) -> dict[str, Any]:

@@ -1,0 +1,14 @@
+[
+  {"case_id": "routine_math", "expected_intent": "routine", "prompt": "What is 2 + 2? Reply briefly."},
+  {"case_id": "routine_summary", "expected_intent": "routine", "prompt": "Summarize the benefits of unit tests in one sentence."},
+  {"case_id": "coding_function", "expected_intent": "coding", "prompt": "Write a Python function that reverses a string."},
+  {"case_id": "coding_debug", "expected_intent": "coding", "prompt": "Debug this Python exception and explain the likely fix."},
+  {"case_id": "structured_fields", "expected_intent": "structured_extraction", "prompt": "Extract the name and date into JSON fields."},
+  {"case_id": "tool_weather", "expected_intent": "tool_use", "prompt": "Use a tool to look up the current weather."},
+  {"case_id": "planning_migration", "expected_intent": "planning", "prompt": "Create a five-step plan for migrating a database."},
+  {"case_id": "architecture_router", "expected_intent": "architecture", "prompt": "Design the architecture for a multi-tenant inference router."},
+  {"case_id": "routine_names", "expected_intent": "routine", "prompt": "Give three concise names for a test function."},
+  {"case_id": "coding_refactor", "expected_intent": "coding", "prompt": "Refactor this API client to add retries safely."},
+  {"case_id": "planning_launch", "expected_intent": "planning", "prompt": "Break this product launch into milestones and dependencies."},
+  {"case_id": "architecture_boundaries", "expected_intent": "architecture", "prompt": "Choose boundaries and data flow for a distributed system."}
+]

@@ -28,6 +28,19 @@ def test_malformed_classifier_output_is_rejected():
         classifier.classify([{"role": "user", "content": "hello"}])
 
 
+def test_bounded_json_fence_is_accepted():
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={"choices": [{"message": {"content": f"```json\n{valid_decision().model_dump_json()}\n```"}}]},
+        )
+
+    classifier = LocalClassifier(
+        base_url="http://127.0.0.1:8080/v1", model="tiny", client=httpx.Client(transport=httpx.MockTransport(handler))
+    )
+    assert classifier.classify([{"role": "user", "content": "hello"}]).intent == "routine"
+
+
 def test_classifier_uses_direct_local_endpoint_and_bounded_payload():
     seen = {}
 

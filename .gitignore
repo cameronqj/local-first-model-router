@@ -8,5 +8,7 @@ build/
 dist/
 .env
 *.log
+*.jsonl
+router-audit*.jsonl
 coverage.xml
 .coverage

@@ -31,5 +31,10 @@
     "allow_remote": false,
     "allow_private_remote": false
   },
+  "logging": {
+    "level": "INFO",
+    "audit_log_path": "router-audit.jsonl",
+    "debug": false
+  },
   "catalog_refresh_seconds": 30
 }

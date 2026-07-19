@@ -73,6 +73,13 @@ and exposes the OpenAI-compatible surface until the process receives its normal
 shutdown signal. The example providers are disabled until you replace their
 URLs/models and set `enabled` to `true`.
 
+Basic sanitized route logging is enabled by default for `serve`: route events
+are written as JSONL to `router-audit.jsonl` and emitted at INFO level. The log
+contains trace ID, intent, confidence, selected tier/model, reason code, and
+fallback status—not prompts, secrets, full messages, or hidden reasoning. Use
+`--log-level DEBUG` or `--debug` for additional sanitized diagnostics, and
+`--audit-log-path /path/to/file.jsonl` to choose the local log path.
+
 The API is compatible with ordinary OpenAI clients when their base URL points
 to `http://127.0.0.1:9000/v1`. A request's explicit `model` is treated as an
 override and is never silently replaced by another model.
@@ -88,6 +95,7 @@ make demo      # offline routing behavior
 ```
 
 See [testing and evaluation](docs/testing.md) for live measurement boundaries.
+The reusable classifier evaluation lives in [eval/](eval/).
 
 ## Documentation
 

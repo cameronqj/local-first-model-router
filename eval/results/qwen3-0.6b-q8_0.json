@@ -1,0 +1,141 @@
+{
+  "evaluation": "routing-classifier",
+  "generated_at": "2026-07-19T03:28:03.535920+00:00",
+  "endpoint": "http://127.0.0.1:8080/v1",
+  "model": "Qwen/Qwen3-0.6B-GGUF:Q8_0",
+  "max_tokens": 256,
+  "timeout_seconds": 10.0,
+  "prompt_content_saved": false,
+  "response_content_saved": false,
+  "summary": {
+    "total_cases": 12,
+    "schema_valid": 12,
+    "schema_valid_rate": 1.0,
+    "intent_matches": 5,
+    "intent_accuracy_over_valid": 0.4167,
+    "mean_latency_ms": 911.39,
+    "max_latency_ms": 1003.38
+  },
+  "cases": [
+    {
+      "case_id": "routine_math",
+      "expected_intent": "routine",
+      "predicted_intent": "routine",
+      "intent_match": true,
+      "schema_valid": true,
+      "confidence": 0.9,
+      "sensitivity": "public",
+      "latency_ms": 778.77
+    },
+    {
+      "case_id": "routine_summary",
+      "expected_intent": "routine",
+      "predicted_intent": "routine",
+      "intent_match": true,
+      "schema_valid": true,
+      "confidence": 0.9,
+      "sensitivity": "public",
+      "latency_ms": 735.02
+    },
+    {
+      "case_id": "coding_function",
+      "expected_intent": "coding",
+      "predicted_intent": "tool_use",
+      "intent_match": false,
+      "schema_valid": true,
+      "confidence": 0.95,
+      "sensitivity": "public",
+      "latency_ms": 900.56
+    },
+    {
+      "case_id": "coding_debug",
+      "expected_intent": "coding",
+      "predicted_intent": "tool_use",
+      "intent_match": false,
+      "schema_valid": true,
+      "confidence": 0.9,
+      "sensitivity": "private",
+      "latency_ms": 964.64
+    },
+    {
+      "case_id": "structured_fields",
+      "expected_intent": "structured_extraction",
+      "predicted_intent": "structured_extraction",
+      "intent_match": true,
+      "schema_valid": true,
+      "confidence": 0.9,
+      "sensitivity": "public",
+      "latency_ms": 908.66
+    },
+    {
+      "case_id": "tool_weather",
+      "expected_intent": "tool_use",
+      "predicted_intent": "tool_use",
+      "intent_match": true,
+      "schema_valid": true,
+      "confidence": 0.9,
+      "sensitivity": "public",
+      "latency_ms": 996.14
+    },
+    {
+      "case_id": "planning_migration",
+      "expected_intent": "planning",
+      "predicted_intent": "structured_extraction",
+      "intent_match": false,
+      "schema_valid": true,
+      "confidence": 0.9,
+      "sensitivity": "public",
+      "latency_ms": 961.31
+    },
+    {
+      "case_id": "architecture_router",
+      "expected_intent": "architecture",
+      "predicted_intent": "structured_extraction",
+      "intent_match": false,
+      "schema_valid": true,
+      "confidence": 0.95,
+      "sensitivity": "private",
+      "latency_ms": 1003.38
+    },
+    {
+      "case_id": "routine_names",
+      "expected_intent": "routine",
+      "predicted_intent": "routine",
+      "intent_match": true,
+      "schema_valid": true,
+      "confidence": 0.9,
+      "sensitivity": "public",
+      "latency_ms": 834.71
+    },
+    {
+      "case_id": "coding_refactor",
+      "expected_intent": "coding",
+      "predicted_intent": "tool_use",
+      "intent_match": false,
+      "schema_valid": true,
+      "confidence": 0.9,
+      "sensitivity": "private",
+      "latency_ms": 931.85
+    },
+    {
+      "case_id": "planning_launch",
+      "expected_intent": "planning",
+      "predicted_intent": "structured_extraction",
+      "intent_match": false,
+      "schema_valid": true,
+      "confidence": 0.9,
+      "sensitivity": "public",
+      "latency_ms": 921.68
+    },
+    {
+      "case_id": "architecture_boundaries",
+      "expected_intent": "architecture",
+      "predicted_intent": "structured_extraction",
+      "intent_match": false,
+      "schema_valid": true,
+      "confidence": 0.9,
+      "sensitivity": "public",
+      "latency_ms": 999.89
+    }
+  ]
+}

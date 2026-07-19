@@ -64,6 +64,9 @@ def build_parser() -> argparse.ArgumentParser:
         default=os.getenv("ROUTER_CONFIG"),
         help="secret-free JSON runtime config; credentials are referenced by environment variable name",
     )
+    serve.add_argument("--log-level", choices=["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"])
+    serve.add_argument("--audit-log-path", help="sanitized JSONL route log path; use an empty config value to disable")
+    serve.add_argument("--debug", action="store_true", help="enable additional sanitized diagnostic logging")
     return parser
 
 
@@ -72,7 +75,12 @@ def main() -> None:
     if args.command == "demo":
         demo()
         return
-    service = build_service(args.config)
+    service = build_service(
+        args.config,
+        log_level=args.log_level,
+        audit_log_path=args.audit_log_path,
+        debug=True if args.debug else None,
+    )
     uvicorn.run(create_app(service), host=args.host, port=args.port)
 
 
