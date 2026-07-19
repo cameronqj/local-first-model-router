@@ -1,0 +1,101 @@
+from local_first_model_router.audit import AuditRecorder
+from local_first_model_router.classifier import FakeClassifier, RoutingDecision
+from local_first_model_router.errors import ClassificationError, NoSafeBackendError
+from local_first_model_router.policy import RouterPolicy
+from local_first_model_router.routing import Router
+
+
+def decision(**updates):
+    values = {
+        "intent": "routine", "complexity": "low", "required_capabilities": [], "sensitivity": "public",
+        "confidence": 0.9, "recommended_tier": "local", "rationale_summary": "test",
+    }
+    values.update(updates)
+    return RoutingDecision(**values)
+
+
+def test_routine_request_selects_local(local_backend, remote_backend):
+    router = Router(backends=[local_backend, remote_backend], classifier=FakeClassifier(decision()))
+    plan = router.route([{"role": "user", "content": "What is 2 + 2?"}])
+    assert plan.selected_tier == "local"
+    assert plan.reason_code == "fast_path"
+
+
+def test_planning_request_escalates(local_backend, remote_backend):
+    router = Router(backends=[local_backend, remote_backend], classifier=FakeClassifier(decision()), policy=RouterPolicy(allow_remote=True))
+    plan = router.route([{"role": "user", "content": "Plan a migration roadmap."}])
+    assert plan.selected_tier == "premium_remote"
+    assert plan.reason_code == "fast_path"
+
+
+def test_explicit_model_override_wins(local_backend, remote_backend):
+    router = Router(backends=[local_backend, remote_backend], classifier=FakeClassifier(decision()))
+    plan = router.route([{"role": "user", "content": "hello"}], requested_model="local-model")
+    assert plan.selected_model == "local-model"
+    assert plan.reason_code == "explicit_model_override"
+
+
+def test_privacy_prevents_remote_routing(local_backend, remote_backend):
+    router = Router(backends=[local_backend, remote_backend], classifier=FakeClassifier(decision(intent="planning")), policy=RouterPolicy(allow_remote=True))
+    plan = router.route([{"role": "user", "content": "confidential internal planning data"}])
+    assert plan.selected_tier == "local"
+    assert plan.reason_code == "privacy_local_only"
+
+
+def test_low_confidence_uses_configured_safe_escalation(local_backend, remote_backend):
+    router = Router(
+        backends=[local_backend, remote_backend], classifier=FakeClassifier(decision(confidence=0.2)),
+        policy=RouterPolicy(allow_remote=True),
+    )
+    plan = router.route([{"role": "user", "content": "a long ambiguous request " * 20}])
+    assert plan.selected_tier == "premium_remote"
+    assert plan.reason_code == "low_classifier_confidence"
+
+
+def test_unavailable_local_falls_back_only_when_policy_permits(local_backend, remote_backend):
+    local_backend.healthy = False
+    strict = Router(backends=[local_backend, remote_backend], classifier=FakeClassifier(decision()))
+    try:
+        strict.route([{"role": "user", "content": "hello"}])
+    except NoSafeBackendError:
+        pass
+    else:
+        raise AssertionError("strict local policy must not use disabled remote egress")
+    permissive = Router(
+        backends=[local_backend, remote_backend], classifier=FakeClassifier(decision()),
+        policy=RouterPolicy(allow_remote=True, fallback_tiers={"local": ("premium_remote",), "cheap_remote": (), "premium_remote": ()}),
+    )
+    plan = permissive.route([{"role": "user", "content": "hello"}])
+    assert plan.selected_tier == "premium_remote"
+    assert plan.fallback_used
+
+
+def test_unknown_capability_prevents_unsafe_routing(local_backend, remote_backend):
+    local_backend.models[0].capabilities = {}
+    remote_backend.models[0].capabilities = {}
+    router = Router(backends=[local_backend, remote_backend], classifier=FakeClassifier(decision()))
+    try:
+        router.route([{"role": "user", "content": "extract structured output as JSON"}])
+    except NoSafeBackendError:
+        pass
+    else:
+        raise AssertionError("unknown structured-output capability must not route")
+
+
+def test_classifier_failure_is_bounded_and_safe(local_backend, remote_backend):
+    classifier = FakeClassifier(ClassificationError("timeout"))
+    router = Router(backends=[local_backend, remote_backend], classifier=classifier, policy=RouterPolicy(allow_remote=True))
+    plan = router.route([{"role": "user", "content": "ambiguous long request " * 20}])
+    assert classifier.calls == 1
+    assert plan.selected_tier == "premium_remote"
+    assert plan.reason_code == "classifier_failure_fallback"
+
+
+def test_route_has_trace_and_redaction(local_backend, remote_backend):
+    audit = AuditRecorder()
+    router = Router(backends=[local_backend, remote_backend], classifier=FakeClassifier(decision()), audit=audit)
+    plan = router.route([{"role": "user", "content": "secret-value-should-not-be-logged"}])
+    event = audit.last()
+    assert plan.trace_id.startswith("route-")
+    assert event is not None
+    assert "secret-value" not in event.model_dump_json()

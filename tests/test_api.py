@@ -1,0 +1,48 @@
+import httpx
+from fastapi.testclient import TestClient
+
+from local_first_model_router.api import RouterService, create_app
+from local_first_model_router.catalog import ModelCatalog
+from local_first_model_router.classifier import FakeClassifier, RoutingDecision
+from local_first_model_router.routing import Router
+
+
+def test_openai_request_and_response_pass_through(local_backend):
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"id": "chatcmpl-test", "choices": [{"message": {"content": "4"}}]})
+
+    local_backend.client = httpx.Client(transport=httpx.MockTransport(handler))
+    router = Router(
+        backends=[local_backend],
+        classifier=FakeClassifier(RoutingDecision(
+            intent="routine", complexity="low", required_capabilities=[], sensitivity="public",
+            confidence=0.9, recommended_tier="local", rationale_summary="routine",
+        )),
+    )
+    catalog = ModelCatalog()
+    catalog.replace(local_backend.models)
+    client = TestClient(create_app(RouterService(router=router, catalog=catalog)))
+    response = client.post("/v1/chat/completions", json={"model": "local-model", "messages": [{"role": "user", "content": "2+2"}]})
+    assert response.status_code == 200
+    assert response.json()["id"] == "chatcmpl-test"
+    assert response.headers["x-local-first-trace-id"].startswith("route-")
+    assert client.get("/v1/models").json()["data"][0]["id"] == "local-model"
+
+
+def test_provider_error_is_distinct_from_routing_error(local_backend):
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(500, json={"error": "upstream failed"})
+
+    local_backend.client = httpx.Client(transport=httpx.MockTransport(handler))
+    router = Router(
+        backends=[local_backend],
+        classifier=FakeClassifier(RoutingDecision(
+            intent="routine", complexity="low", required_capabilities=[], sensitivity="public",
+            confidence=0.9, recommended_tier="local", rationale_summary="routine",
+        )),
+    )
+    response = TestClient(create_app(RouterService(router=router))).post(
+        "/v1/chat/completions", json={"messages": [{"role": "user", "content": "hello"}]}
+    )
+    assert response.status_code == 502
+    assert response.json()["detail"]["type"] == "provider_error"

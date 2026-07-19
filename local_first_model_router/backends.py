@@ -1,0 +1,114 @@
+"""OpenAI-compatible backend adapters; SDKs remain optional."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Any, Literal, Optional
+
+import httpx
+
+from .catalog import ModelRecord
+from .errors import ProviderError
+
+BackendTier = Literal["local", "cheap_remote", "premium_remote"]
+
+
+@dataclass
+class Backend:
+    name: str
+    tier: BackendTier
+    base_url: str
+    models: list[ModelRecord] = field(default_factory=list)
+    healthy: bool = True
+    enabled: bool = True
+    client: Optional[httpx.Client] = None
+
+    def available_models(self) -> list[ModelRecord]:
+        return [record for record in self.models if record.status in {"loaded", "sleeping"}]
+
+    def has_model(self, model_id: str) -> bool:
+        return any(record.id == model_id for record in self.models)
+
+    def model(self, model_id: Optional[str] = None) -> Optional[ModelRecord]:
+        candidates = self.available_models()
+        if model_id:
+            return next((record for record in candidates if record.id == model_id), None)
+        return candidates[0] if candidates else None
+
+    def complete(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """Pass the OpenAI request through without tool-call repair or SDK coupling."""
+
+        url = f"{self.base_url.rstrip('/')}/chat/completions"
+        own_client = self.client is None
+        client = self.client or httpx.Client(timeout=60.0)
+        try:
+            response = client.post(url, json=payload)
+            if response.status_code >= 400:
+                raise ProviderError(f"backend returned HTTP {response.status_code}", backend=self.name)
+            body = response.json()
+            if not isinstance(body, dict):
+                raise ProviderError("backend returned a non-object response", backend=self.name)
+            return body
+        except ProviderError:
+            raise
+        except (httpx.HTTPError, ValueError) as exc:
+            raise ProviderError(f"backend request failed: {type(exc).__name__}", backend=self.name) from exc
+        finally:
+            if own_client:
+                client.close()
+
+    def health_check(self, *, timeout_seconds: float = 2.0) -> bool:
+        own_client = self.client is None
+        client = self.client or httpx.Client(timeout=timeout_seconds)
+        try:
+            response = client.get(f"{self.base_url.rstrip('/')}/../health", timeout=timeout_seconds)
+            self.healthy = response.is_success
+        except httpx.HTTPError:
+            self.healthy = False
+        finally:
+            if own_client:
+                client.close()
+        return self.healthy
+
+
+class LlamaCppBackend(Backend):
+    """Named adapter for a local llama.cpp-compatible OpenAI server."""
+
+    def __init__(self, *, name: str = "local-llama", base_url: str, models: Optional[list[ModelRecord]] = None, client: Optional[httpx.Client] = None) -> None:
+        super().__init__(name=name, tier="local", base_url=base_url, models=models or [], client=client)
+
+
+class OpenAICompatibleBackend(Backend):
+    """Configurable remote OpenAI-compatible backend; no provider SDK required."""
+
+    def __init__(
+        self,
+        *,
+        name: str,
+        tier: Literal["cheap_remote", "premium_remote"],
+        base_url: str,
+        models: Optional[list[ModelRecord]] = None,
+        enabled: bool = False,
+        client: Optional[httpx.Client] = None,
+    ) -> None:
+        super().__init__(
+            name=name,
+            tier=tier,
+            base_url=base_url,
+            models=models or [],
+            enabled=enabled,
+            client=client,
+        )
+
+
+def backend_status(backend: Backend) -> dict[str, Any]:
+    return {
+        "name": backend.name,
+        "tier": backend.tier,
+        "healthy": backend.healthy,
+        "enabled": backend.enabled,
+        "models": [
+            {"id": model.id, "status": model.status}
+            for model in backend.models
+        ],
+    }

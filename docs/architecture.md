@@ -1,0 +1,68 @@
+# Architecture
+
+```text
+OpenAI-compatible client
+          |
+          v
+local-first-model-router
+          |
+          +--> explicit override and hard policy
+          |
+          +--> deterministic fast path
+          |
+          +--> direct tiny local classifier (advisory)
+          |
+          +--> validated RoutingDecision
+          |
+          +--> deterministic backend selection + sanitized audit
+                    |
+                    +--> local llama.cpp backend
+                    +--> cheap OpenAI-compatible backend
+                    +--> premium/planning backend
+```
+
+## Responsibilities
+
+- `api.py` owns the small FastAPI surface and preserves OpenAI request/response
+  bodies while adding safe route headers.
+- `backends.py` owns the provider boundary. It sends OpenAI-compatible JSON and
+  classifies upstream failures as provider errors. It does not repair tool calls.
+- `catalog.py` owns normalized descriptive metadata, cache age, and llama.cpp
+  discovery. It does not infer model quality from IDs.
+- `classifier.py` owns the strict local classifier contract and bounded direct
+  HTTP call. The classifier has no tools and never targets this router.
+- `routing.py` owns fast paths, classifier fallback, capability filtering,
+  privacy, health, override precedence, and backend selection.
+- `policy.py` owns reusable privacy and policy predicates.
+- `probes.py` and `metrics.py` own measured performance evidence. They do not
+  mark a model capable or successful by implication.
+- `audit.py` owns sanitized trace records. Request content is not stored.
+
+## Policy precedence
+
+1. Explicit model override, if present.
+2. Privacy and remote-egress restrictions.
+3. Required capability checks against explicit declared/measured fields.
+4. Backend health and loaded/sleeping availability.
+5. Deterministic fast-path classification.
+6. Direct local classifier classification.
+7. Confidence threshold and safe escalation.
+8. Configured cost/latency/quality tier policy and bounded fallback.
+
+The implementation returns an error instead of silently violating a higher
+precedence rule. A model with unknown required capability is not eligible.
+
+## Model discovery semantics
+
+The catalog tries the standard `/v1/models` response and llama.cpp router-mode
+`/models` inventory. Statuses are normalized to `loaded`, `loading`, `unloaded`,
+`sleeping`, `unavailable`, or `failed`. The default cache TTL is 30 seconds.
+Discovery metadata is not a capability probe; measured fields are updated only
+by probes/evaluations.
+
+## API boundary
+
+The first public surface is intentionally narrow: `/v1/chat/completions`,
+`/v1/models`, `/health`, and sanitized routing diagnostics. Streaming is passed
+through only as supported by the selected backend; the router does not attempt
+to reconstruct streaming tool calls.

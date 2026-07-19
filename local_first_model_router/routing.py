@@ -1,0 +1,224 @@
+"""Fast path, advisory classification, and deterministic backend selection."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from typing import Any, Optional
+
+from pydantic import BaseModel, ConfigDict
+
+from .audit import AuditRecorder, RouteAudit, new_trace_id
+from .backends import Backend, BackendTier
+from .classifier import Classifier, RoutingDecision
+from .errors import ClassificationError, NoSafeBackendError
+from .policy import RouterPolicy, infer_sensitivity
+
+
+class RoutePlan(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    trace_id: str
+    backend_name: str
+    selected_model: str
+    selected_tier: BackendTier
+    decision: RoutingDecision
+    reason_code: str
+    fallback_used: bool = False
+
+
+def _text(messages: Sequence[dict[str, Any]]) -> str:
+    parts: list[str] = []
+    for message in messages:
+        content = message.get("content", "")
+        if isinstance(content, str):
+            parts.append(content)
+        elif isinstance(content, list):
+            parts.extend(str(part.get("text", "")) for part in content if isinstance(part, dict))
+    return " ".join(parts).lower()
+
+
+def fast_path(messages: Sequence[dict[str, Any]], *, explicit_sensitivity: Optional[str] = None) -> Optional[RoutingDecision]:
+    """Classify obvious cases without spending a call on the local classifier."""
+
+    text = _text(messages)
+    sensitivity = infer_sensitivity(list(messages), explicit_sensitivity)
+    if any(word in text for word in ("architecture", "system design", "design a platform")):
+        return RoutingDecision(
+            intent="architecture", complexity="high", required_capabilities=["long_context"],
+            sensitivity=sensitivity, confidence=0.99, recommended_tier="premium_remote",
+            rationale_summary="Architecture language requires stronger planning and design capability.",
+        )
+    if any(word in text for word in ("plan", "planning", "roadmap", "break this into steps")):
+        return RoutingDecision(
+            intent="planning", complexity="high", required_capabilities=[], sensitivity=sensitivity,
+            confidence=0.98, recommended_tier="premium_remote",
+            rationale_summary="Planning language is escalated for quality and decomposition risk.",
+        )
+    if any(word in text for word in ("write code", "debug", "implement", "refactor", "function", "python")):
+        return RoutingDecision(
+            intent="coding", complexity="medium", required_capabilities=[], sensitivity=sensitivity,
+            confidence=0.86, recommended_tier="local",
+            rationale_summary="Coding request has a deterministic medium-complexity fast path.",
+        )
+    if any(word in text for word in ("json", "extract fields", "structured output")):
+        return RoutingDecision(
+            intent="structured_extraction", complexity="low", required_capabilities=["structured_output"],
+            sensitivity=sensitivity, confidence=0.9, recommended_tier="local",
+            rationale_summary="Structured-output request requires an explicitly capable model.",
+        )
+    if any(word in text for word in ("tool", "call a function", "use the api")):
+        return RoutingDecision(
+            intent="tool_use", complexity="medium", required_capabilities=["tool_call"],
+            sensitivity=sensitivity, confidence=0.9, recommended_tier="cheap_remote",
+            rationale_summary="Tool use requires a declared and measured tool-call capability.",
+        )
+    if len(text.split()) <= 40:
+        return RoutingDecision(
+            intent="routine", complexity="low", required_capabilities=[], sensitivity=sensitivity,
+            confidence=0.9, recommended_tier="local",
+            rationale_summary="Short request matched the deterministic routine fast path.",
+        )
+    return None
+
+
+class Router:
+    def __init__(
+        self,
+        *,
+        backends: Sequence[Backend],
+        classifier: Classifier,
+        policy: Optional[RouterPolicy] = None,
+        audit: Optional[AuditRecorder] = None,
+    ) -> None:
+        self.backends = list(backends)
+        self.classifier = classifier
+        self.policy = policy or RouterPolicy()
+        self.audit = audit or AuditRecorder()
+
+    def _candidates(self, tier: BackendTier, decision: RoutingDecision, requested_model: Optional[str]) -> list[tuple[Backend, str]]:
+        result: list[tuple[Backend, str]] = []
+        for backend in self.backends:
+            if backend.tier != tier or not backend.enabled or not backend.healthy:
+                continue
+            model = backend.model(requested_model)
+            if model is None:
+                continue
+            if not all(model.supports(capability) for capability in decision.required_capabilities):
+                continue
+            result.append((backend, model.id))
+        return result
+
+    def _explicit_model(
+        self, model_id: str, decision: RoutingDecision, requested_provider: Optional[str] = None
+    ) -> Optional[tuple[Backend, str]]:
+        matches = []
+        for backend in self.backends:
+            if requested_provider and backend.name != requested_provider:
+                continue
+            if not self.policy.tier_allowed(backend.tier, decision.sensitivity):
+                continue
+            model = backend.model(model_id)
+            if backend.enabled and backend.healthy and model is not None:
+                if all(model.supports(capability) for capability in decision.required_capabilities):
+                    matches.append((backend, model.id))
+        return matches[0] if len(matches) == 1 else None
+
+    def _select(
+        self,
+        decision: RoutingDecision,
+        *,
+        requested_model: Optional[str],
+        requested_provider: Optional[str],
+        reason_code: str,
+    ) -> tuple[Backend, str, bool, str]:
+        if requested_model:
+            match = self._explicit_model(requested_model, decision, requested_provider)
+            if match is None:
+                raise NoSafeBackendError("explicit model is unavailable, unhealthy, or lacks a required capability")
+            return match[0], match[1], False, "explicit_model_override"
+        if requested_provider:
+            for backend in self.backends:
+                if backend.name != requested_provider or not backend.enabled or not backend.healthy:
+                    continue
+                if not self.policy.tier_allowed(backend.tier, decision.sensitivity):
+                    continue
+                model = backend.model()
+                if model is not None and all(model.supports(capability) for capability in decision.required_capabilities):
+                    return backend, model.id, False, "explicit_provider_override"
+            raise NoSafeBackendError("explicit provider is unavailable or not permitted by policy")
+
+        tier = decision.recommended_tier
+        tiers = (tier, *self.policy.fallback_tiers.get(tier, ()))
+        if tier == "premium_remote" and not self.policy.allow_premium_downgrade:
+            tiers = (tier,)
+        for index, candidate_tier in enumerate(tiers):
+            if not self.policy.tier_allowed(candidate_tier, decision.sensitivity):
+                continue
+            candidates = self._candidates(candidate_tier, decision, None)
+            if candidates:
+                return candidates[0][0], candidates[0][1], index > 0, reason_code if index == 0 else "policy_fallback"
+        raise NoSafeBackendError("no healthy capable backend is permitted by policy")
+
+    def route(
+        self,
+        messages: Sequence[dict[str, Any]],
+        *,
+        requested_model: Optional[str] = None,
+        requested_provider: Optional[str] = None,
+        explicit_sensitivity: Optional[str] = None,
+    ) -> RoutePlan:
+        trace_id = new_trace_id()
+        decision = fast_path(messages, explicit_sensitivity=explicit_sensitivity)
+        classifier_reason = "fast_path"
+        if decision is None:
+            try:
+                decision = self.classifier.classify(messages)
+                classifier_reason = "classifier"
+            except ClassificationError:
+                decision = RoutingDecision(
+                    intent="routine", complexity="medium", required_capabilities=[],
+                    sensitivity=infer_sensitivity(list(messages), explicit_sensitivity), confidence=0.0,
+                    recommended_tier="premium_remote",
+                    rationale_summary="Classifier unavailable; safe escalation policy applies.",
+                )
+                classifier_reason = "classifier_failure_fallback"
+
+        reason = classifier_reason
+        if decision.confidence < self.policy.confidence_threshold:
+            decision = decision.model_copy(update={"recommended_tier": "premium_remote"})
+            if classifier_reason != "classifier_failure_fallback":
+                reason = "low_classifier_confidence"
+        if explicit_sensitivity in {"public", "private", "confidential"} and decision.sensitivity != explicit_sensitivity:
+            decision = decision.model_copy(update={"sensitivity": explicit_sensitivity})
+        if decision.sensitivity in {"private", "confidential"}:
+            reason = "privacy_local_only"
+            if decision.recommended_tier != "local":
+                decision = decision.model_copy(update={"recommended_tier": "local"})
+
+        backend, model_id, fallback_used, reason = self._select(
+            decision,
+            requested_model=requested_model,
+            requested_provider=requested_provider,
+            reason_code=reason,
+        )
+        audit = self.audit.record(
+            RouteAudit(
+                trace_id=trace_id,
+                intent=decision.intent,
+                complexity=decision.complexity,
+                confidence=decision.confidence,
+                selected_tier=backend.tier,
+                selected_model=model_id,
+                reason_code=reason,
+                fallback_used=fallback_used,
+            )
+        )
+        return RoutePlan(
+            trace_id=audit.trace_id,
+            backend_name=backend.name,
+            selected_model=model_id,
+            selected_tier=backend.tier,
+            decision=decision,
+            reason_code=reason,
+            fallback_used=fallback_used,
+        )

@@ -1,0 +1,36 @@
+# Testing and evaluation
+
+The required suite is hermetic: no credentials, network, GPU, live model, or
+non-deterministic clock is needed. HTTP provider behavior uses injected mock
+transports and the classifier uses deterministic fake results.
+
+## Test layers
+
+- catalog tests cover standard and llama.cpp router inventories, cache refresh,
+  normalized metadata, and all lifecycle statuses;
+- classifier tests cover valid schema output, malformed JSON, validation errors,
+  timeout/failure, bounded direct endpoint behavior, and no router recursion;
+- policy/routing tests cover fast paths, overrides, privacy, capabilities,
+  confidence, health, fallback, and trace reason codes;
+- API tests cover OpenAI-compatible pass-through and distinct routing/provider
+  errors; and
+- metrics tests cover latency/throughput measurement without quality claims.
+
+Run:
+
+```bash
+make check
+```
+
+## Live evaluation
+
+Live runs are optional integration evidence. Use a local llama.cpp-compatible
+server and an explicitly configured remote endpoint. Record model, quantization,
+context settings, hardware, prompt fixture version, route, latency, throughput,
+capability probe result, and task success separately. Do not promote a live run
+to a universal claim.
+
+The tiny classifier should be evaluated as a risk detector: report escalation
+recall for planning/architecture and false-escalation rate for routine requests.
+Quality ranking, cost savings, and end-to-end task success require separate
+benchmarks and are not established by routing tests.

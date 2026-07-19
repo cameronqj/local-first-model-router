@@ -1,0 +1,89 @@
+"""FastAPI surface for the small OpenAI-compatible router."""
+
+from __future__ import annotations
+
+from copy import deepcopy
+from typing import Any, Optional
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
+
+from .backends import backend_status
+from .catalog import ModelCatalog
+from .errors import NoSafeBackendError, ProviderError, RoutingError
+from .routing import Router
+
+
+class RouterService:
+    def __init__(self, *, router: Router, catalog: Optional[ModelCatalog] = None) -> None:
+        self.router = router
+        self.catalog = catalog or ModelCatalog()
+
+    def models(self) -> dict[str, Any]:
+        return {
+            "object": "list",
+            "data": [
+                {"id": record.id, "object": "model", "owned_by": record.source, **record.model_dump(exclude={"id", "source"})}
+                for record in self.catalog.list()
+            ],
+        }
+
+    def health(self) -> dict[str, Any]:
+        statuses = [backend_status(backend) for backend in self.router.backends]
+        return {"status": "ok" if any(item["healthy"] for item in statuses) else "degraded", "backends": statuses}
+
+    def complete(self, body: dict[str, Any]) -> tuple[dict[str, Any], str, str]:
+        messages = body.get("messages")
+        if not isinstance(messages, list) or not messages:
+            raise RoutingError("messages must be a non-empty list")
+        requested_model = body.get("model") if isinstance(body.get("model"), str) else None
+        router_options = body.get("router") if isinstance(body.get("router"), dict) else {}
+        requested_provider = body.get("provider") if isinstance(body.get("provider"), str) else router_options.get("provider")
+        plan = self.router.route(
+            messages,
+            requested_model=requested_model,
+            requested_provider=requested_provider,
+            explicit_sensitivity=router_options.get("sensitivity"),
+        )
+        forwarded = deepcopy(body)
+        forwarded["model"] = plan.selected_model
+        backend = next(backend for backend in self.router.backends if backend.name == plan.backend_name)
+        response = backend.complete(forwarded)
+        return response, plan.trace_id, plan.reason_code
+
+
+def create_app(service: RouterService) -> FastAPI:
+    app = FastAPI(title="local-first-model-router", version="0.1.0")
+
+    @app.get("/health")
+    def health() -> dict[str, Any]:
+        return service.health()
+
+    @app.get("/v1/models")
+    def models() -> dict[str, Any]:
+        return service.models()
+
+    @app.get("/diagnostics/routing")
+    def diagnostics() -> dict[str, Any]:
+        return service.router.audit.diagnostics()
+
+    @app.post("/v1/chat/completions")
+    async def chat_completions(request: Request) -> JSONResponse:
+        try:
+            body = await request.json()
+            response, trace_id, reason = service.complete(body)
+            return JSONResponse(
+                response,
+                headers={"x-local-first-trace-id": trace_id, "x-local-first-route-reason": reason},
+            )
+        except NoSafeBackendError as exc:
+            raise HTTPException(status_code=503, detail={"type": exc.reason_code, "message": str(exc)}) from exc
+        except ProviderError as exc:
+            raise HTTPException(
+                status_code=502,
+                detail={"type": "provider_error", "backend": exc.backend, "message": str(exc)},
+            ) from exc
+        except RoutingError as exc:
+            raise HTTPException(status_code=400, detail={"type": exc.reason_code, "message": str(exc)}) from exc
+
+    return app

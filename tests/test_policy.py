@@ -1,0 +1,27 @@
+from local_first_model_router.classifier import RoutingDecision
+from local_first_model_router.policy import (
+    RouterPolicy,
+    infer_sensitivity,
+    required_capabilities_known,
+)
+
+
+def test_remote_is_disabled_by_default_and_private_is_local_only():
+    policy = RouterPolicy()
+    assert not policy.remote_allowed("public")
+    assert not policy.remote_allowed("private")
+    assert policy.tier_allowed("local", "confidential")
+
+
+def test_unknown_capability_is_not_treated_as_supported():
+    decision = RoutingDecision(
+        intent="tool_use", complexity="medium", required_capabilities=["tool_call"], sensitivity="public",
+        confidence=0.9, recommended_tier="local", rationale_summary="tool use",
+    )
+    assert not required_capabilities_known(decision, set())
+    assert required_capabilities_known(decision, {"tool_call"})
+
+
+def test_sensitive_markers_are_conservative():
+    assert infer_sensitivity([{"role": "user", "content": "use this API key"}]) == "confidential"
+    assert infer_sensitivity([{"role": "user", "content": "internal report"}]) == "private"

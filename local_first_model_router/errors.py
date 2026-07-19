@@ -1,0 +1,43 @@
+"""Stable error types for routing and provider boundaries."""
+
+from __future__ import annotations
+
+
+class RouterError(Exception):
+    """Base class for expected router failures."""
+
+    reason_code = "router_error"
+
+
+class RoutingError(RouterError):
+    """A request could not be assigned a safe backend."""
+
+    reason_code = "routing_error"
+
+
+class NoSafeBackendError(RoutingError):
+    """No healthy, capable backend satisfies the policy."""
+
+    reason_code = "no_safe_backend"
+
+
+class CapabilityError(RoutingError):
+    """The requested capability is missing or unknown."""
+
+    reason_code = "unknown_or_missing_capability"
+
+
+class ClassificationError(RouterError):
+    """The local advisory classifier failed or returned invalid output."""
+
+    reason_code = "classifier_failure"
+
+
+class ProviderError(RouterError):
+    """An upstream backend failed after routing was complete."""
+
+    reason_code = "provider_error"
+
+    def __init__(self, message: str, *, backend: str = "unknown") -> None:
+        super().__init__(message)
+        self.backend = backend

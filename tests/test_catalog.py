@@ -1,0 +1,48 @@
+from local_first_model_router.catalog import ModelCatalog, normalize_models_payload
+
+
+def test_standard_models_response_is_normalized():
+    records = normalize_models_payload(
+        {"object": "list", "data": [{"id": "qwen", "owned_by": "llama.cpp", "context_length": 4096}]},
+        source="openai",
+    )
+    assert records[0].id == "qwen"
+    assert records[0].context_length == 4096
+    assert records[0].source == "openai"
+
+
+def test_nested_llama_metadata_is_normalized():
+    records = normalize_models_payload(
+        {"data": [{"id": "qwen", "meta": {"n_ctx": 8192, "n_params": 600000000, "size": 123}}]},
+        source="openai",
+    )
+    assert records[0].context_length == 8192
+    assert records[0].parameter_count == 600000000
+    assert records[0].file_size_bytes == 123
+
+
+def test_router_models_response_is_normalized():
+    records = normalize_models_payload(
+        {"models": [{"model": "qwen.gguf", "status": "sleep", "n_ctx": 8192, "n_params": 600000000}]},
+        source="llama_router",
+    )
+    assert records[0].id == "qwen.gguf"
+    assert records[0].status == "sleeping"
+    assert records[0].parameter_count == 600000000
+
+
+def test_catalog_cache_has_documented_refresh_boundary():
+    now = [10.0]
+    catalog = ModelCatalog(refresh_seconds=30, clock=lambda: now[0])
+    catalog.refresh_from_payloads([({"data": [{"id": "one"}]}, "openai")])
+    assert catalog.is_fresh()
+    now[0] = 41.0
+    assert not catalog.is_fresh()
+
+
+def test_lifecycle_statuses_are_preserved():
+    records = normalize_models_payload(
+        {"models": [{"id": status, "status": status} for status in ("loaded", "loading", "unloaded", "sleeping", "failed")]},
+        source="llama_router",
+    )
+    assert [record.status for record in records] == ["loaded", "loading", "unloaded", "sleeping", "failed"]
