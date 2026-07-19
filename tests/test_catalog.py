@@ -21,6 +21,24 @@ def test_nested_llama_metadata_is_normalized():
     assert records[0].file_size_bytes == 123
 
 
+def test_llama_router_status_object_and_architecture_are_normalized():
+    records = normalize_models_payload(
+        {
+            "data": [{
+                "id": "gemma4-12b",
+                "status": {"value": "loaded", "args": ["llama-server"]},
+                "architecture": {"input_modalities": ["text"], "output_modalities": ["text"]},
+                "meta": {"n_ctx": 262144, "n_params": 11907350576, "size": 6700531904},
+            }]
+        },
+        source="openai",
+    )
+    assert records[0].status == "loaded"
+    assert records[0].architecture == "text"
+    assert records[0].context_length == 262144
+    assert records[0].parameter_count == 11907350576
+
+
 def test_router_models_response_is_normalized():
     records = normalize_models_payload(
         {"models": [{"model": "qwen.gguf", "status": "sleep", "n_ctx": 8192, "n_params": 600000000}]},

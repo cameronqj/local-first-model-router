@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "experiment": "opencode-coding-harness",
+  "opencode_version": "1.18.0",
+  "model_selector": "llama-swap/gemma4-12b",
+  "project_dir": "local-first-router-opencode-fixture",
+  "prompt_content_saved": false,
+  "response_content_saved": false,
+  "raw_event_stream_saved": false,
+  "auto_permissions": false,
+  "pure_mode": true,
+  "exit_code": 0,
+  "timed_out": false,
+  "duration_ms": 2263.1,
+  "event_count": 6,
+  "event_types": {
+    "step_start": 2,
+    "tool_use": 1,
+    "step_finish": 2,
+    "text": 1
+  },
+  "session_ids": [
+    "ses_08720d9faffeeqJvOc8qhXK6hv"
+  ],
+  "stderr_line_count": 0,
+  "router_audit": {
+    "available": true,
+    "events": 0,
+    "selected_tiers": {},
+    "selected_models": {},
+    "reason_codes": {},
+    "fallback_count": 0,
+    "trace_ids": []
+  }
+}

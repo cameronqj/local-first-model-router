@@ -75,10 +75,13 @@ To serve persistently in front of a local llama.cpp-compatible server:
 local-first-model-router serve --config config.example.json
 ```
 
-The example configuration expects the local response model at `:8080` and
-EmbeddingGemma at `:8803` for ambiguous-request classification. If the
+The example configuration expects the local response model at
+`http://127.0.0.1:8080/v1` and EmbeddingGemma at `:8803` for
+ambiguous-request classification. The small Qwen3-0.6B endpoint at
+`127.0.0.1:8080` is a classifier endpoint, not the response backend. If the
 embedding endpoint is unavailable, ambiguous requests fail safe rather than
-being silently downgraded. Qwen remains available by setting
+being silently downgraded. Qwen remains available as an experimental
+generative classifier by setting
 `classifier.kind` to `generative`.
 
 The config file is provider-neutral and contains no secrets. Point
@@ -117,9 +120,11 @@ The API is compatible with ordinary OpenAI clients when their base URL points
 to `http://127.0.0.1:9000/v1`. For OpenCode, configure its provider model as
 `local-first-router/local-first-router`; this virtual ingress model enters
 normal routing, while a real backend model ID remains an explicit override.
-Streaming responses are passed through for compatible backends. A bounded
-OpenCode harness probe is documented in the [experiment log](docs/experiment-log.md)
-and currently records a timeout rather than a completed coding-agent session.
+Streaming responses are passed through for compatible backends, and upstream
+stream-open failures are returned as provider errors before response headers
+are sent. A bounded OpenCode harness control is documented in the
+[experiment log](docs/experiment-log.md); the direct local-model control
+completed, while the routed run exposed an unavailable remote provider.
 A request's explicit real backend `model` is treated as an override and is
 never silently replaced by another model.
 

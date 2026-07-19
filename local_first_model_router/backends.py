@@ -77,25 +77,46 @@ class Backend:
         url = f"{self.base_url.rstrip('/')}/chat/completions"
         own_client = self.client is None
         client = self.client or httpx.Client(timeout=60.0)
+        response: Optional[httpx.Response] = None
         try:
-            with client.stream("POST", url, json=payload, headers=self._headers()) as response:
-                if response.status_code >= 400:
-                    response.read()
-                    raise ProviderError(f"backend returned HTTP {response.status_code}", backend=self.name)
-                if response.is_stream_consumed:
-                    if response.content:
-                        yield response.content
-                else:
-                    for chunk in response.iter_raw():
-                        if chunk:
-                            yield chunk
+            # Open the upstream stream before returning an iterator. This makes
+            # an upstream 4xx/5xx catchable by FastAPI before it sends a 200
+            # StreamingResponse header to the client.
+            request = client.build_request("POST", url, json=payload, headers=self._headers())
+            response = client.send(request, stream=True)
+            if response.status_code >= 400:
+                status_code = response.status_code
+                response.close()
+                response = None
+                raise ProviderError(f"backend returned HTTP {status_code}", backend=self.name)
+
+            def body() -> Iterator[bytes]:
+                try:
+                    if response.is_stream_consumed:
+                        if response.content:
+                            yield response.content
+                    else:
+                        for chunk in response.iter_raw():
+                            if chunk:
+                                yield chunk
+                finally:
+                    response.close()
+                    if own_client:
+                        client.close()
+
+            return body()
         except ProviderError:
-            raise
-        except (httpx.HTTPError, ValueError) as exc:
-            raise ProviderError(f"backend stream failed: {type(exc).__name__}", backend=self.name) from exc
-        finally:
+            if response is not None:
+                response.close()
             if own_client:
                 client.close()
+            raise
+        except (httpx.HTTPError, ValueError) as exc:
+            if response is not None:
+                response.close()
+            if own_client:
+                client.close()
+            raise ProviderError(f"backend stream failed: {type(exc).__name__}", backend=self.name) from exc
 
     def health_check(self, *, timeout_seconds: float = 2.0) -> bool:
         own_client = self.client is None

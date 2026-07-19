@@ -200,3 +200,39 @@ totals ranged from 6,412 to 7,590, but these are harness/provider metadata,
 not yet normalized router cost metrics.
 
 Artifact: [`opencode-harness-headless-v5.json`](../eval/results/opencode-harness-headless-v5.json).
+
+## 2026-07-19 — Corrected local response backend and OpenCode control
+
+The previous headless artifact used the Qwen3-0.6B endpoint as the router's
+local response backend. That endpoint is the local classifier, not the local
+coding model, so its one-local/six-remote result must not be interpreted as a
+local response-capability measurement.
+
+The runtime configuration was corrected to use `gemma4-12b` from the llama.cpp
+server at `http://127.0.0.1:8080/v1`. Discovery normalized its nested
+llama.cpp router metadata to `loaded`, `context_length=262144`,
+`parameter_count=11907350576`, and architecture `text`. A direct capability
+probe returned an ordinary completion and a native `tool_calls` response for a
+forced function request. This is capability evidence for those probes, not a
+general quality claim.
+
+The router then successfully handled `What is 2 + 2?` locally, returning
+`2 + 2 = 4` from `gemma4-12b` with `reason=fast_path`. A direct OpenCode
+1.18.0 read-only control against `llama-swap/gemma4-12b` also completed in
+2.26 seconds with two steps, one read tool call, and one final text response;
+the raw event stream was not saved. The single-run redacted result is
+[`opencode-harness-direct-local-gemma4-12b.json`](../eval/results/opencode-harness-direct-local-gemma4-12b.json).
+
+Five direct local control cases also completed successfully (four used tool
+calls), with durations from 1.90 to 3.96 seconds and a 2.46-second mean; the
+aggregate is [`opencode-harness-direct-local-gemma4-12b-5.json`](../eval/results/opencode-harness-direct-local-gemma4-12b-5.json).
+
+The routed OpenCode run cannot currently provide a valid remote comparison:
+the configured OpenCode Go endpoint independently returned HTTP 500 for both
+`/models` and `/chat/completions`. The router now converts streamed upstream
+failures into a clean HTTP 502 rather than emitting a premature 200 stream and
+an ASGI traceback. The audit showed the first request selecting the corrected
+local model, while later tool/planning requests selected the remote tier under
+the existing conservative policy. This separates local model capability from
+remote-provider availability; it is not yet an end-to-end routing-quality or
+cost-savings result.

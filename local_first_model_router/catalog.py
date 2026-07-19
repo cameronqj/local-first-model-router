@@ -74,6 +74,8 @@ def _first(item: Mapping[str, Any], *names: str) -> Any:
 
 
 def _status(value: Any, *, default: ModelStatus = "unavailable") -> ModelStatus:
+    if isinstance(value, Mapping):
+        value = value.get("value") or value.get("status")
     normalized = str(value or "").lower().replace("-", "_")
     aliases = {"ready": "loaded", "active": "loaded", "sleep": "sleeping", "error": "failed"}
     normalized = aliases.get(normalized, normalized)
@@ -104,6 +106,11 @@ def normalize_model_entry(item: Mapping[str, Any], *, source: str) -> ModelRecor
     if not model_id:
         raise ValueError("model entry is missing an id")
     metadata = dict(item)
+    architecture = _first(item, "architecture", "arch")
+    if isinstance(architecture, Mapping):
+        architecture = architecture.get("name") or architecture.get("type") or ",".join(
+            str(value) for value in architecture.get("input_modalities", [])
+        )
     return ModelRecord(
         id=str(model_id),
         source=source,
@@ -111,7 +118,7 @@ def normalize_model_entry(item: Mapping[str, Any], *, source: str) -> ModelRecor
         context_length=_first(item, "context_length", "context_window", "n_ctx", "max_context_length"),
         parameter_count=_first(item, "parameter_count", "parameters", "n_params"),
         file_size_bytes=_first(item, "file_size_bytes", "file_size", "size"),
-        architecture=_first(item, "architecture", "arch"),
+        architecture=str(architecture) if architecture is not None else None,
         capabilities=_capabilities(item),
         metadata=metadata,
     )

@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "experiment": "opencode-coding-harness-direct-local-control",
+  "opencode_version": "1.18.0",
+  "model_selector": "llama-swap/gemma4-12b",
+  "project_dir": "local-first-router-opencode-fixture",
+  "prompt_content_saved": false,
+  "response_content_saved": false,
+  "raw_event_stream_saved": false,
+  "pure_mode": true,
+  "cases": [
+    {"case": "arithmetic", "exit_code": 0, "timed_out": false, "duration_ms": 1900.1, "event_count": 3, "event_types": {"step_start": 1, "text": 1, "step_finish": 1}},
+    {"case": "read-and-summarize", "exit_code": 0, "timed_out": false, "duration_ms": 2070.17, "event_count": 6, "event_types": {"step_start": 2, "tool_use": 1, "step_finish": 2, "text": 1}},
+    {"case": "list-files", "exit_code": 0, "timed_out": false, "duration_ms": 2059.33, "event_count": 6, "event_types": {"step_start": 2, "tool_use": 1, "step_finish": 2, "text": 1}},
+    {"case": "explain-function", "exit_code": 0, "timed_out": false, "duration_ms": 2293.44, "event_count": 6, "event_types": {"step_start": 2, "tool_use": 1, "step_finish": 2, "text": 1}},
+    {"case": "syntax-check", "exit_code": 0, "timed_out": false, "duration_ms": 3962.41, "event_count": 14, "event_types": {"step_start": 5, "tool_use": 4, "step_finish": 5}}
+  ],
+  "summary": {
+    "completed_cases": 5,
+    "successful_cases": 5,
+    "timed_out_cases": 0,
+    "mean_duration_ms": 2457.09,
+    "tool_call_cases": 4
+  },
+  "router_audit": {
+    "available": true,
+    "events": 0,
+    "selected_tiers": {},
+    "selected_models": {},
+    "reason_codes": {},
+    "fallback_count": 0,
+    "trace_ids": []
+  },
+  "note": "Direct local control; this validates harness/model behavior and does not measure router route selection."
+}

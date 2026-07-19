@@ -1,8 +1,10 @@
 {
   "local": {
     "base_url": "http://127.0.0.1:8080/v1",
-    "model": "Qwen/Qwen3-0.6B-GGUF:Q8_0",
-    "capabilities": {}
+    "model": "gemma4-12b",
+    "capabilities": {
+      "tool_call": true
+    }
   },
   "classifier": {
     "kind": "embedding",

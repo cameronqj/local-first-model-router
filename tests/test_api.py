@@ -99,6 +99,26 @@ def test_openai_stream_is_passed_through(local_backend):
     assert response.headers["x-local-first-trace-id"].startswith("route-")
 
 
+def test_stream_provider_error_is_returned_as_bad_gateway(local_backend):
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(500, json={"error": "upstream unavailable"})
+
+    local_backend.client = httpx.Client(transport=httpx.MockTransport(handler))
+    router = Router(
+        backends=[local_backend],
+        classifier=FakeClassifier(RoutingDecision(
+            intent="routine", complexity="low", required_capabilities=[], sensitivity="public",
+            confidence=0.9, recommended_tier="local", rationale_summary="routine",
+        )),
+    )
+    response = TestClient(create_app(RouterService(router=router))).post(
+        "/v1/chat/completions",
+        json={"messages": [{"role": "user", "content": "hello"}], "stream": True},
+    )
+    assert response.status_code == 502
+    assert response.json()["detail"]["type"] == "provider_error"
+
+
 def test_empty_assistant_content_is_not_reported_as_success(local_backend):
     def handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, json={"id": "empty", "choices": [{"message": {"content": ""}}]})
