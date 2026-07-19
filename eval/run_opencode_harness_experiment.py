@@ -61,6 +61,42 @@ def _audit_summary(path: Path, start_size: int) -> dict[str, Any]:
     }
 
 
+def _token_summary(events: list[dict[str, Any]]) -> dict[str, Any]:
+    """Aggregate numeric provider metadata without retaining event content."""
+
+    totals = {
+        "step_count": 0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "reasoning_tokens": 0,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "reported_cost": 0.0,
+    }
+    for event in events:
+        if event.get("type") != "step_finish":
+            continue
+        part = event.get("part")
+        if not isinstance(part, dict) or not isinstance(part.get("tokens"), dict):
+            continue
+        tokens = part["tokens"]
+        totals["step_count"] += 1
+        totals["input_tokens"] += int(tokens.get("input", 0) or 0)
+        totals["output_tokens"] += int(tokens.get("output", 0) or 0)
+        totals["total_tokens"] += int(tokens.get("total", 0) or 0)
+        totals["reasoning_tokens"] += int(tokens.get("reasoning", 0) or 0)
+        cache = tokens.get("cache")
+        if isinstance(cache, dict):
+            totals["cache_read_tokens"] += int(cache.get("read", 0) or 0)
+            totals["cache_write_tokens"] += int(cache.get("write", 0) or 0)
+        cost = part.get("cost")
+        if isinstance(cost, (int, float)):
+            totals["reported_cost"] += float(cost)
+    totals["reported_cost"] = round(totals["reported_cost"], 8)
+    return totals
+
+
 def _version(binary: str) -> Optional[str]:
     try:
         completed = subprocess.run([binary, "--version"], capture_output=True, text=True, timeout=10, check=False)
@@ -136,6 +172,7 @@ def main() -> int:
         "duration_ms": duration_ms,
         "event_count": len(events),
         "event_types": dict(Counter(event.get("type", "unknown") for event in events)),
+        "token_usage": _token_summary(events),
         "session_ids": sorted(session_ids),
         "stderr_line_count": stderr_lines,
         "router_audit": _audit_summary(args.router_audit, audit_size),

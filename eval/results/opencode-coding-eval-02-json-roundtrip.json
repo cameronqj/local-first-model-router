@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "experiment": "opencode-coding-evaluation",
+  "task_label": "json-roundtrip",
+  "fixture": "disposable-ledger-coding-eval",
+  "opencode_version": "1.18.0",
+  "model_selector": "local-first-router/local-first-router",
+  "prompt_content_saved": false,
+  "response_content_saved": false,
+  "raw_event_stream_saved": false,
+  "auto_permissions": true,
+  "pure_mode": true,
+  "exit_code": 0,
+  "timed_out": false,
+  "duration_ms": 16786.96,
+  "event_count": 22,
+  "event_types": {"step_start": 5, "tool_use": 9, "text": 3, "step_finish": 5},
+  "token_usage": {
+    "step_count": 5,
+    "input_tokens": 15942,
+    "output_tokens": 1332,
+    "total_tokens": 46563,
+    "reasoning_tokens": 105,
+    "cache_read_tokens": 29184,
+    "cache_write_tokens": 0,
+    "reported_cost": 0.0
+  },
+  "router_audit": {
+    "events": 6,
+    "selected_tiers": {"premium_remote": 6},
+    "selected_models": {"grok-4.5": 6},
+    "reason_codes": {"policy_fallback": 6},
+    "fallback_count": 6
+  },
+  "validation": {"pytest_passed": true, "pytest_summary": "6 passed"},
+  "note": "Redacted task-level metadata; prompts, responses, tool arguments, and raw events were not saved."
+}

@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "experiment": "opencode-coding-evaluation",
+  "task_label": "remove-ledger-entry",
+  "fixture": "disposable-ledger-coding-eval",
+  "opencode_version": "1.18.0",
+  "model_selector": "local-first-router/local-first-router",
+  "prompt_content_saved": false,
+  "response_content_saved": false,
+  "raw_event_stream_saved": false,
+  "auto_permissions": true,
+  "pure_mode": true,
+  "exit_code": 0,
+  "timed_out": false,
+  "duration_ms": 31324.33,
+  "event_count": 48,
+  "event_types": {
+    "step_start": 15,
+    "tool_use": 15,
+    "step_finish": 15,
+    "text": 3
+  },
+  "token_usage": {
+    "step_count": 15,
+    "input_tokens": 29111,
+    "output_tokens": 1926,
+    "total_tokens": 132497,
+    "reasoning_tokens": 61,
+    "cache_read_tokens": 101399,
+    "cache_write_tokens": 0,
+    "reported_cost": 0.0
+  },
+  "router_audit": {
+    "events": 16,
+    "selected_tiers": {"local": 13, "premium_remote": 3},
+    "selected_models": {"gemma4-12b": 13, "grok-4.5": 3},
+    "reason_codes": {"fast_path": 13, "policy_fallback": 3},
+    "fallback_count": 3
+  },
+  "validation": {
+    "pytest_passed": true,
+    "pytest_summary": "4 passed"
+  },
+  "note": "This task is below the approximate 100k per-task experiment budget when evaluated independently. Token totals are harness/provider metadata and are not yet mapped per route trace."
+}

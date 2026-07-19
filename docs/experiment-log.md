@@ -257,3 +257,33 @@ without interpreting its units. The redacted artifact is
 This demonstrates transport and API compatibility, not model quality, coding
 success, or cost savings. xAI's reasoning latency means provider timeout and
 budget settings need to be measured separately from routing latency.
+
+## 2026-07-19 — OpenCode coding evaluation: bounded first task
+
+A disposable ledger fixture was used to avoid modifying this repository. The
+first legitimate coding task asked OpenCode to add `Ledger.remove`, add focused
+tests, run the suite, and summarize the result. OpenCode completed successfully
+in 31.3 seconds; the resulting fixture suite passed 4 tests.
+
+The router recorded 16 request routes: 13 local `gemma4-12b` selections and 3
+premium `grok-4.5` fallbacks. The OpenCode event stream contained 15 steps and
+reported 29,111 input tokens, 1,926 output tokens, 101,399 cache-read tokens,
+and 132,497 total tokens including cache reads. This was treated as one
+per-task budget and did not prevent the remaining bounded tasks.
+
+Task two added JSON round-trip persistence and passed 6 tests in 16.8 seconds;
+it used 15,942 input, 1,332 output, 29,184 cache-read, and 46,563 total
+reported tokens. All six routes selected `grok-4.5` because the current
+conservative tool-use policy escalates coding-agent tool turns.
+
+Task three added input and malformed-JSON validation and passed 9 tests in 24.0
+seconds; it used 26,344 input, 1,257 output, 20,992 cache-read, and 49,063
+total reported tokens. All six routes again selected `grok-4.5`.
+
+Across the three tasks, 28 routes were recorded: 13 local and 15 premium
+remote. This is useful transport and routing evidence, not yet a token-savings
+result: harness totals are not mapped to individual router traces, and an
+all-premium paired baseline has not been run. The redacted artifacts are
+[`opencode-coding-eval-01-remove-entry.json`](../eval/results/opencode-coding-eval-01-remove-entry.json).
+[`opencode-coding-eval-02-json-roundtrip.json`](../eval/results/opencode-coding-eval-02-json-roundtrip.json) and
+[`opencode-coding-eval-03-validation.json`](../eval/results/opencode-coding-eval-03-validation.json).
