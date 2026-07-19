@@ -77,6 +77,9 @@ class Backend:
             if match is not None:
                 return match
             return self._on_demand_model() if model_id == self.on_demand_model_id else None
+        if self.on_demand_model_id:
+            pinned = next((record for record in candidates if record.id == self.on_demand_model_id), None)
+            return pinned or self._on_demand_model()
         return candidates[0] if candidates else self._on_demand_model()
 
     def complete(self, payload: dict[str, Any]) -> dict[str, Any]:

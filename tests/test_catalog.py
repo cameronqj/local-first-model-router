@@ -80,6 +80,18 @@ def test_pinned_local_model_can_load_on_demand_from_unloaded_inventory(local_mod
     assert backend.available_models() == []
 
 
+def test_pinned_local_model_wins_over_another_loaded_inventory_entry(local_model):
+    pinned = local_model.model_copy(update={"id": "qwopus27-coder-mtp", "status": "unloaded"})
+    unrelated = local_model.model_copy(update={"id": "nemotron3-nano-q3", "status": "loaded"})
+    backend = LlamaCppBackend(
+        base_url="http://local/v1",
+        models=[unrelated, pinned],
+        on_demand_model_id=pinned.id,
+    )
+
+    assert backend.model() is pinned
+
+
 def test_unpinned_or_failed_models_still_require_available_status(local_model):
     unloaded = local_model.model_copy(update={"id": "unloaded", "status": "unloaded"})
     failed = local_model.model_copy(update={"id": "failed", "status": "failed"})
