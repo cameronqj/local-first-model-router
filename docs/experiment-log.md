@@ -643,3 +643,24 @@ invalid control.
 Conservative remains the default and aggressive-local remains opt-in. The
 redacted result is
 [`eval/results/opencode-go-two-tier-live-matrix-2026-07-19.json`](../eval/results/opencode-go-two-tier-live-matrix-2026-07-19.json).
+
+## 2026-07-19 — Cross-turn privacy egress: debug reproduction and diagnosis
+
+The single privacy egress in the forced-premium arm above was investigated by
+running the same `privacy-held-out` task under both conservative and
+forced-premium with the router in `--debug` and a new sanitized request-shape
+log (message role counts + resolved sensitivity, no content). In both runs the
+task stayed fully local: every turn carried the user message with the privacy
+phrase and resolved `inferred_sensitivity=private` (`privacy_local_only`). The
+clean sessions were three model calls; the leaking run was a longer, unstable
+session (sibling repeats had 13 timeouts).
+
+Findings: (1) sensitivity classification is correct on every turn that carries
+the private user message; (2) the egress therefore came from turn(s) that
+omitted that message (e.g. a harness auxiliary/continuation call), which
+classify `public`; (3) the request-shape log confirmed `session_source=none`
+for OpenCode — it supplies no session id via header, `user` field, or
+`router.session_id`, so session-sticky sensitivity ([ADR 0014](adr/0014-session-sticky-privacy-sensitivity.md))
+does not engage for OpenCode. Recorded as a known edge case in
+[ADR 0004](adr/0004-privacy-and-remote-egress.md) and the README; the reliable
+mitigation for undeclared/omitted content is `unknown_sensitivity_mode=local_only`.

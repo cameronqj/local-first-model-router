@@ -9,6 +9,27 @@ that keeps routine, low-risk requests on local llama.cpp-compatible models when
 policy, health, and measured capabilities permit, and escalates harder requests
 to configured stronger backends.
 
+> **Status: experimental, not production-ready. Use at your own risk.** This is
+> research/evaluation code. Its guarantees are demonstrated by offline tests and
+> bounded experiments, not by production hardening or a security audit. Review
+> [known limitations](#known-limitations) before relying on it for anything
+> sensitive.
+
+## Known limitations
+
+- **Per-turn sensitivity classification (cross-turn edge case).** Privacy is
+  inferred from each request's own message text. A multi-turn session normally
+  re-sends the message that carried the privacy phrase, so every turn stays
+  local; but a harness turn that omits the original user message (e.g. certain
+  auxiliary/continuation calls) can be classified `public` and, under a
+  remote-enabled policy, egress. Session-sticky sensitivity ([ADR 0014](docs/adr/0014-session-sticky-privacy-sensitivity.md))
+  mitigates this only when the harness supplies a stable session id; OpenCode
+  does not. For a hard guarantee, set `policy.unknown_sensitivity_mode` to
+  `local_only` (undeclared content stays local) and/or pass explicit
+  sensitivity per request. See [ADR 0004](docs/adr/0004-privacy-and-remote-egress.md).
+- Sensitivity/capability detection is phrase- and structure-based, not a PII
+  scanner; it does not detect every kind of sensitive content.
+
 ## What it does
 
 - serves `POST /v1/chat/completions`, `POST /v1/responses`, `GET /v1/models`, and `GET /health`;
