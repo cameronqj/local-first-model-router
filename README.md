@@ -13,7 +13,7 @@ to configured stronger backends.
 
 - serves `POST /v1/chat/completions`, `POST /v1/responses`, `GET /v1/models`, and `GET /health`;
 - queries and normalizes standard llama.cpp `/v1/models` and router-mode `/models` inventories;
-- uses deterministic fast paths plus a bounded, local-only Pydantic-validated classifier;
+- uses deterministic fast paths plus a bounded, local-only advisory classifier;
 - applies explicit overrides, privacy, capability, health, confidence, and fallback policy;
 - supports a local llama.cpp-compatible backend and configurable OpenAI-compatible remote backends;
 - records sanitized route traces with a trace ID and reason code; and
@@ -59,6 +59,18 @@ sets. These are fixture-specific measurements, not model rankings or quality
 guarantees. Actual backend executions and cost savings have not been measured.
 See the [experiment log](docs/experiment-log.md) and redacted [evaluation
 artifacts](eval/results/).
+
+The prompt-prefixed development k-NN artifact later reached 96.67% risk
+accuracy with 0 unsafe de-escalations on its 60-case development split and
+100% with 0 unsafe de-escalations on the 30-case held-out split. Safe-local
+coverage was only 13.33% and 3.33%, respectively. This is useful fixture
+evidence, not a universal quality claim or a token-savings result.
+
+The embedding classifier can use a prompt-redacted k-nearest-neighbor artifact
+trained from the development fixture with `eval/train_embedding_knn.py`. It
+uses `task: classification | query:` inputs, records an artifact fingerprint,
+and treats missing or weak calibration as escalation. This is an advisory risk
+signal, not a model-quality ranking.
 
 Initial build tracking: [GitHub Issue #1](https://github.com/cameronqj/local-first-model-router/issues/1).
 
@@ -133,6 +145,13 @@ loaded or sleeping local model is used. The classifier is separately pinned by
 retained Qwen adapter experimentally. Discovery metadata is only descriptive,
 so capability requirements still have to be declared or measured.
 
+For higher-assurance deployments, set `policy.unknown_sensitivity_mode` to
+`local_only`; the default `public` mode cannot detect every sensitive payload,
+so callers should set `router.sensitivity` explicitly when appropriate.
+Optional bearer ingress protection is configured with
+`security.ingress_token_env` and is separate from the trusted tool-authority
+header.
+
 Basic sanitized route logging is enabled by default for `serve`: route events
 are written as JSONL to `router-audit.jsonl` and emitted at INFO level. The log
 contains trace ID, intent, confidence, selected tier/model, reason code, and
@@ -154,6 +173,10 @@ are sent. A bounded OpenCode harness control is documented in the
 completed, while the routed run exposed an unavailable remote provider.
 A request's explicit real backend `model` is treated as an override and is
 never silently replaced by another model.
+
+Provider-reported token usage is recorded as redacted `route_usage` audit events
+when an upstream response includes usage. Missing usage is reported as
+unaccounted; the router does not estimate tokens from raw prompts.
 
 ## Development
 

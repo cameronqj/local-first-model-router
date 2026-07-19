@@ -5,10 +5,13 @@
 
 ## Decision
 
-The default routing signal is a direct configured local embeddings endpoint using
-prototype similarity. It has no tools, a bounded timeout, and a conservative
-threshold that can only support a local candidate, recommend escalation, or
-abstain. It is never submitted to this router and cannot select itself.
+The default routing signal is a direct configured local embeddings endpoint.
+When a versioned artifact is available it uses prefixed query embeddings and a
+local k-nearest-neighbor head trained on the development split, with a measured
+calibration table. A small prefixed-prototype fallback remains available for
+bootstrap and tests. It has no tools, a bounded timeout, and can only support a
+local candidate or recommend escalation. It is never submitted to this router
+and cannot select itself.
 
 The retained generative adapter uses a direct local OpenAI-compatible chat
 endpoint, bounded context/output, strict schema validation, and the same

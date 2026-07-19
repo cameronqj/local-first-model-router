@@ -1,9 +1,15 @@
 import json
+from pathlib import Path
 
 import httpx
 import pytest
 
-from local_first_model_router.embedding import DEFAULT_PROTOTYPES, EmbeddingClassifier
+from local_first_model_router.embedding import (
+    DEFAULT_PROTOTYPES,
+    DOCUMENT_PREFIX,
+    QUERY_PREFIX,
+    EmbeddingClassifier,
+)
 from local_first_model_router.errors import ClassificationError
 
 
@@ -20,10 +26,10 @@ def embedding_client(vectors):
 
 def test_embedding_classifier_supports_only_strong_routine_match():
     vectors = {
-        DEFAULT_PROTOTYPES["routine"]: [1.0, 0.0, 0.0],
-        DEFAULT_PROTOTYPES["complex"]: [0.0, 1.0, 0.0],
-        DEFAULT_PROTOTYPES["unknown"]: [0.0, 0.0, 1.0],
-        "simple": [1.0, 0.0, 0.0],
+        f"{DOCUMENT_PREFIX}{DEFAULT_PROTOTYPES['routine']}": [1.0, 0.0, 0.0],
+        f"{DOCUMENT_PREFIX}{DEFAULT_PROTOTYPES['complex']}": [0.0, 1.0, 0.0],
+        f"{DOCUMENT_PREFIX}{DEFAULT_PROTOTYPES['unknown']}": [0.0, 0.0, 1.0],
+        f"{QUERY_PREFIX}simple": [1.0, 0.0, 0.0],
     }
     classifier = EmbeddingClassifier(
         base_url="http://embedding/v1", model="embedding", client=embedding_client(vectors)
@@ -36,16 +42,16 @@ def test_embedding_classifier_supports_only_strong_routine_match():
 
 def test_embedding_classifier_abstains_on_weak_match():
     vectors = {
-        DEFAULT_PROTOTYPES["routine"]: [1.0, 0.0, 0.0],
-        DEFAULT_PROTOTYPES["complex"]: [0.0, 1.0, 0.0],
-        DEFAULT_PROTOTYPES["unknown"]: [0.0, 0.0, 1.0],
-        "ambiguous": [0.7, 0.7, 0.0],
+        f"{DOCUMENT_PREFIX}{DEFAULT_PROTOTYPES['routine']}": [1.0, 0.0, 0.0],
+        f"{DOCUMENT_PREFIX}{DEFAULT_PROTOTYPES['complex']}": [0.0, 1.0, 0.0],
+        f"{DOCUMENT_PREFIX}{DEFAULT_PROTOTYPES['unknown']}": [0.0, 0.0, 1.0],
+        f"{QUERY_PREFIX}ambiguous": [0.7, 0.7, 0.0],
     }
     classifier = EmbeddingClassifier(
         base_url="http://embedding/v1", model="embedding", client=embedding_client(vectors)
     )
     decision = classifier.classify([{"role": "user", "content": "ambiguous"}])
-    assert decision.action == "abstain"
+    assert decision.action == "escalate"
     assert decision.route_risk == "unknown"
     assert decision.needs_escalation is True
 
@@ -61,3 +67,28 @@ def test_embedding_classifier_failure_is_bounded():
     )
     with pytest.raises(ClassificationError):
         classifier.classify([{"role": "user", "content": "simple"}])
+
+
+def test_embedding_artifact_is_versioned_and_uses_knn(tmp_path: Path):
+    artifact = tmp_path / "knn.json"
+    artifact.write_text(json.dumps({
+        "artifact_type": "embedding_knn",
+        "fingerprint": "sha256:test-artifact",
+        "examples": [
+            {"label": "routine", "vector": [1.0, 0.0, 0.0]},
+            {"label": "routine", "vector": [0.9, 0.1, 0.0]},
+            {"label": "complex", "vector": [0.0, 1.0, 0.0]},
+            {"label": "unknown", "vector": [0.0, 0.0, 1.0]},
+        ],
+        "calibration": [{"max_margin": 1.0, "probability": 0.9}],
+    }))
+    vectors = {f"{QUERY_PREFIX}simple": [1.0, 0.0, 0.0]}
+    classifier = EmbeddingClassifier(
+        base_url="http://embedding/v1",
+        model="embedding",
+        artifact_path=str(artifact),
+        client=embedding_client(vectors),
+    )
+    decision = classifier.classify([{"role": "user", "content": "simple"}])
+    assert decision.action == "support_local"
+    assert classifier.fingerprint == "sha256:test-artifact"

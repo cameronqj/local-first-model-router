@@ -39,3 +39,8 @@ def test_tool_capability_does_not_grant_local_tool_authority():
     assert not RouterPolicy().local_tool_authority_allowed("read_only")
     assert RouterPolicy(max_local_tool_authority="read_only").local_tool_authority_allowed("read_only")
     assert not RouterPolicy(max_local_tool_authority="read_only").local_tool_authority_allowed("write")
+
+
+def test_high_assurance_unknown_sensitivity_is_local_only():
+    assert RouterPolicy(unknown_sensitivity_mode="local_only").unknown_sensitivity_mode == "local_only"
+    assert infer_sensitivity([{"role": "user", "content": "a request with no marker"}], unknown_default="private") == "private"

@@ -16,3 +16,4 @@ coverage.xml
 # Machine-specific model inventory reports may contain private endpoints and metadata.
 eval/results/local-model-inventory-*.json
 eval/results/*-lightweight.json
+eval/artifacts/

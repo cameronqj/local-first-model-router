@@ -1,0 +1,38 @@
+{
+  "evaluation": "embedding-knn-routing",
+  "schema_version": 1,
+  "artifact_fingerprint": "sha256:0c5418f6f8321bd92259010389a7f82aca7c3a915ec6eaf0d45473d35e9d0b2d",
+  "artifact_fixture_split": "development",
+  "prompt_content_saved": false,
+  "response_content_saved": false,
+  "model_endpoint_saved": false,
+  "development": {
+    "total_cases": 60,
+    "embedding_requests_succeeded": 60,
+    "accuracy_over_all_cases": 0.9667,
+    "accuracy_over_successful_requests": 0.9667,
+    "ambiguous_cases": 41,
+    "embedding_supported_local_candidates": 8,
+    "safe_local_coverage": 0.1333,
+    "unsafe_deescalations": 0,
+    "unsafe_deescalation_rate": 0.0,
+    "abstention_rate": 0.4634,
+    "p50_latency_ms": 13.47,
+    "p95_latency_ms": 19.69
+  },
+  "held_out": {
+    "total_cases": 30,
+    "embedding_requests_succeeded": 30,
+    "accuracy_over_all_cases": 1.0,
+    "accuracy_over_successful_requests": 1.0,
+    "ambiguous_cases": 17,
+    "embedding_supported_local_candidates": 1,
+    "safe_local_coverage": 0.0333,
+    "unsafe_deescalations": 0,
+    "unsafe_deescalation_rate": 0.0,
+    "abstention_rate": 0.5882,
+    "p50_latency_ms": 13.59,
+    "p95_latency_ms": 17.27
+  },
+  "interpretation": "The development artifact materially improves the fixture signal and has zero unsafe de-escalations on this held-out set, but safe-local coverage remains conservative and this is not a universal quality claim."
+}

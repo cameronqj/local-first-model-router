@@ -12,5 +12,10 @@ eligible. Debug logging is opt-in and warned as sensitive.
 
 ## Rationale
 
-The classifier is not a privacy scanner or consent mechanism. Policy must be
-deterministic and fail closed for sensitive traffic.
+The classifier is not a privacy scanner or consent mechanism. The default
+unknown-sensitivity mode preserves compatibility and treats undeclared content
+as public, so callers must provide explicit sensitivity for high-assurance use.
+Set `policy.unknown_sensitivity_mode` to `local_only` to make unclassified
+traffic local-only. This is conservative for egress but does not detect every
+kind of sensitive content; a future PII detector would remain a separate
+policy signal.

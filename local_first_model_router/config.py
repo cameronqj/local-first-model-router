@@ -40,6 +40,13 @@ class ClassifierConfig(EndpointConfig):
     routine_min_margin: float = Field(default=0.01, ge=0, le=2)
     complex_min_similarity: float = Field(default=0.45, ge=-1, le=1)
     complex_min_margin: float = Field(default=0.01, ge=0, le=2)
+    artifact_path: Optional[str] = None
+
+
+class SecurityConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    ingress_token_env: Optional[str] = None
 
 
 class ProviderConfig(EndpointConfig):
@@ -68,6 +75,7 @@ class RouterFileConfig(BaseModel):
     backends: list[ProviderConfig] = Field(default_factory=list)
     policy: dict[str, Any] = Field(default_factory=dict)
     logging: LoggingConfig = Field(default_factory=LoggingConfig)
+    security: SecurityConfig = Field(default_factory=SecurityConfig)
     catalog_refresh_seconds: float = Field(default=30.0, gt=0)
 
 
@@ -92,6 +100,7 @@ def _environment_config() -> dict[str, Any]:
         "routine_min_margin": float(_env("CLASSIFIER_ROUTINE_MIN_MARGIN", "0.01")),
         "complex_min_similarity": float(_env("CLASSIFIER_COMPLEX_MIN_SIMILARITY", "0.45")),
         "complex_min_margin": float(_env("CLASSIFIER_COMPLEX_MIN_MARGIN", "0.01")),
+        "artifact_path": _env("CLASSIFIER_ARTIFACT_PATH"),
     }
     backends: list[dict[str, Any]] = []
     for index in range(1, 10):
@@ -130,6 +139,7 @@ def _environment_config() -> dict[str, Any]:
             "audit_log_path": _env("ROUTER_AUDIT_LOG_PATH", "router-audit.jsonl"),
             "debug": _env("ROUTER_DEBUG", "0") == "1",
         },
+        "security": {"ingress_token_env": _env("ROUTER_INGRESS_TOKEN_ENV")},
     }
 
 
@@ -223,6 +233,7 @@ def build_service(
             routine_min_margin=classifier_config.routine_min_margin,
             complex_min_similarity=classifier_config.complex_min_similarity,
             complex_min_margin=classifier_config.complex_min_margin,
+            artifact_path=classifier_config.artifact_path,
             api_key=_api_key(classifier_config),
         )
     else:
@@ -262,4 +273,10 @@ def build_service(
     )
     catalog = ModelCatalog(refresh_seconds=config.catalog_refresh_seconds)
     catalog.replace(catalog_records)
-    return RouterService(router=router, catalog=catalog, routing_model_alias=config.routing_model_alias)
+    ingress_token = os.getenv(config.security.ingress_token_env) if config.security.ingress_token_env else None
+    return RouterService(
+        router=router,
+        catalog=catalog,
+        routing_model_alias=config.routing_model_alias,
+        ingress_token=ingress_token,
+    )

@@ -16,7 +16,8 @@
     "routine_min_similarity": 0.45,
     "routine_min_margin": 0.01,
     "complex_min_similarity": 0.45,
-    "complex_min_margin": 0.01
+    "complex_min_margin": 0.01,
+    "artifact_path": null
   },
   "routing_model_alias": "local-first-router",
   "backends": [
@@ -66,12 +67,16 @@
     "allow_private_remote": false,
     "profile": "conservative",
     "max_local_tool_authority": "none",
-    "trust_tool_authority_header": false
+    "trust_tool_authority_header": false,
+    "unknown_sensitivity_mode": "public"
   },
   "logging": {
     "level": "INFO",
     "audit_log_path": "router-audit.jsonl",
     "debug": false
+  },
+  "security": {
+    "ingress_token_env": null
   },
   "catalog_refresh_seconds": 30
 }

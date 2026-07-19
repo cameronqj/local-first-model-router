@@ -13,7 +13,8 @@ transports and the classifier uses deterministic fake results.
 - policy/routing tests cover fast paths, overrides, privacy, capabilities,
   confidence, health, fallback, and trace reason codes;
 - API tests cover Chat Completions and Responses pass-through plus distinct
-  routing/provider errors; and
+  routing/provider errors, structured capability parsing, optional ingress
+  authentication, and redacted usage accounting; and
 - metrics tests cover latency/throughput measurement without quality claims.
 
 Run:
@@ -51,6 +52,11 @@ executions. Classification-only runs set execution counts to `null`; route
 candidates must not be described as executions or savings.
 
 Use `python3 eval/run_classifier_eval.py` with a model-specific output path.
+For the embedding path, train a local prompt-redacted development artifact with
+`python3 eval/train_embedding_knn.py --model MODEL --output PATH`, then evaluate
+the held-out fixture separately. The artifact must not contain original
+prompts. Query/document prefixes are part of the model version and should be
+reported with results.
 The checked-in aggregate result is prompt- and response-redacted so others can
 repeat the same fixture against their preferred local model. The embedding
 prototype runner reports schema validation as not applicable and measures

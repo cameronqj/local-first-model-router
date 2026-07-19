@@ -50,14 +50,30 @@ def _audit_summary(path: Path, start_size: int) -> dict[str, Any]:
             continue
         if isinstance(value, dict):
             records.append(value)
+    route_records = [record for record in records if record.get("event_type") != "route_usage"]
+    usage_records = [record for record in records if record.get("event_type") == "route_usage"]
+    usage_by_tier: dict[str, dict[str, int]] = {}
+    for record in usage_records:
+        tier = str(record.get("selected_tier", "unknown"))
+        usage = record.get("usage") if isinstance(record.get("usage"), dict) else {}
+        totals = usage_by_tier.setdefault(tier, {"input_tokens": 0, "output_tokens": 0, "total_tokens": 0})
+        for key in totals:
+            value = usage.get(key)
+            if isinstance(value, int):
+                totals[key] += value
+    route_trace_ids = {item.get("trace_id") for item in route_records if isinstance(item.get("trace_id"), str)}
+    usage_trace_ids = {item.get("trace_id") for item in usage_records if isinstance(item.get("trace_id"), str)}
     return {
         "available": True,
-        "events": len(records),
-        "selected_tiers": dict(Counter(item.get("selected_tier") for item in records if item.get("selected_tier"))),
-        "selected_models": dict(Counter(item.get("selected_model") for item in records if item.get("selected_model"))),
-        "reason_codes": dict(Counter(item.get("reason_code") for item in records if item.get("reason_code"))),
-        "fallback_count": sum(bool(item.get("fallback_used")) for item in records),
-        "trace_ids": [item["trace_id"] for item in records if isinstance(item.get("trace_id"), str)],
+        "events": len(route_records),
+        "usage_events": len(usage_records),
+        "selected_tiers": dict(Counter(item.get("selected_tier") for item in route_records if item.get("selected_tier"))),
+        "selected_models": dict(Counter(item.get("selected_model") for item in route_records if item.get("selected_model"))),
+        "reason_codes": dict(Counter(item.get("reason_code") for item in route_records if item.get("reason_code"))),
+        "fallback_count": sum(bool(item.get("fallback_used")) for item in route_records),
+        "trace_ids": sorted(route_trace_ids),
+        "usage_by_tier": usage_by_tier,
+        "unaccounted_route_count": len(route_trace_ids - usage_trace_ids),
     }
 
 

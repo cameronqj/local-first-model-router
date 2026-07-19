@@ -10,6 +10,7 @@ from .classifier import RoutingDecision
 
 RoutingProfile = Literal["conservative", "aggressive_local", "forced_premium", "forced_local"]
 ToolAuthority = Literal["none", "read_only", "write", "execute"]
+UnknownSensitivityMode = Literal["public", "local_only"]
 
 _TOOL_AUTHORITY_RANK: dict[str, int] = {
     "none": 0,
@@ -29,6 +30,7 @@ class RouterPolicy:
     profile: RoutingProfile = "conservative"
     max_local_tool_authority: ToolAuthority = "none"
     trust_tool_authority_header: bool = False
+    unknown_sensitivity_mode: UnknownSensitivityMode = "public"
     fallback_tiers: dict[BackendTier, tuple[BackendTier, ...]] = field(
         default_factory=lambda: {
             "local": ("cheap_remote",),
@@ -43,6 +45,8 @@ class RouterPolicy:
             raise ValueError(f"unknown routing profile: {self.profile}")
         if self.max_local_tool_authority not in _TOOL_AUTHORITY_RANK:
             raise ValueError(f"unknown local tool authority: {self.max_local_tool_authority}")
+        if self.unknown_sensitivity_mode not in {"public", "local_only"}:
+            raise ValueError(f"unknown sensitivity mode: {self.unknown_sensitivity_mode}")
 
     def remote_allowed(self, sensitivity: str) -> bool:
         if not self.allow_remote:
@@ -68,7 +72,12 @@ def required_capabilities_known(decision: RoutingDecision, capabilities: set[str
     return set(decision.required_capabilities).issubset(capabilities)
 
 
-def infer_sensitivity(messages: list[dict[str, object]], explicit: Optional[str] = None) -> Literal["public", "private", "confidential"]:
+def infer_sensitivity(
+    messages: list[dict[str, object]],
+    explicit: Optional[str] = None,
+    *,
+    unknown_default: Literal["public", "private"] = "public",
+) -> Literal["public", "private", "confidential"]:
     if explicit in {"public", "private", "confidential"}:
         return explicit  # type: ignore[return-value]
     # System instructions can contain words such as "private" or "secret"
@@ -84,4 +93,19 @@ def infer_sensitivity(messages: list[dict[str, object]], explicit: Optional[str]
     # user data. Require an actual privacy phrase instead of a bare substring.
     if any(marker in text for marker in ("internal report", "internal data", "private data", "private report", "customer data")):
         return "private"
-    return "public"
+    return unknown_default
+
+
+def resolve_tool_authority(
+    body_value: object,
+    header_value: Optional[str],
+    *,
+    trust_header: bool,
+) -> ToolAuthority:
+    """Resolve request authority once: body, trusted header, then none."""
+
+    if isinstance(body_value, str) and body_value in _TOOL_AUTHORITY_RANK:
+        return body_value  # type: ignore[return-value]
+    if trust_header and header_value in _TOOL_AUTHORITY_RANK:
+        return header_value  # type: ignore[return-value]
+    return "none"

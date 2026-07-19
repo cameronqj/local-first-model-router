@@ -5,18 +5,15 @@
 
 ## Context
 
-The sibling projects cover structured agent responses, repo-native delivery
-control, and local-model tool-call repair. A router could accidentally absorb
-all three concerns.
+Adjacent tools may own structured responses, delivery control, or tool-call
+protocol repair. A router could accidentally absorb all three concerns.
 
 ## Decision
 
 This repository owns model discovery, policy-driven backend selection, an
 OpenAI-compatible request surface, and routing measurement. It does not execute
-tools, own an agent loop, repair tool-call protocol shapes, or replace
-`structured-output-agent`, `agent-cockpit`, `local-tool-proxy`, or Projects 1,
-3, 7, and 11. Those project numbers are portfolio references, not runtime
-dependencies.
+tools, own an agent loop, or repair tool-call protocol shapes. Integrations with
+agent, harness, and protocol-repair projects remain outside this runtime.
 
 ## Consequences
 

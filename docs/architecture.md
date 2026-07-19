@@ -10,7 +10,7 @@ local-first-model-router
           |
           +--> deterministic fast path
           |
-          +--> direct local EmbeddingGemma signal (advisory)
+          +--> direct local embedding signal (advisory, ambiguous only)
           |
           +--> validated advisory RiskDecision
                     |
@@ -27,7 +27,7 @@ local-first-model-router
 
 - `api.py` owns the small FastAPI surface and preserves OpenAI Chat Completions
   and Responses request/response bodies while adding safe route headers. It
-  also supports an explicitly enabled client tool-authority header for
+  also supports structured capability parsing and an explicitly enabled client tool-authority header for
   harnesses that cannot add router-specific request fields. The configurable virtual routing
   model alias lets clients such as OpenCode provide a model ID without
   bypassing normal routing; real backend IDs remain explicit overrides.
@@ -37,9 +37,9 @@ local-first-model-router
   classifies upstream failures as provider errors. It does not repair tool calls.
 - `catalog.py` owns normalized descriptive metadata, cache age, and llama.cpp
   discovery. It does not infer model quality from IDs.
-- `embedding.py` owns the default local prototype-similarity signal. It can
-  support a local candidate, recommend escalation, or abstain; it cannot
-  override deterministic policy. `classifier.py` retains the optional Qwen
+- `embedding.py` owns the default local prefixed k-NN signal and calibration
+  fingerprint. It can support a local candidate or recommend escalation; it
+  cannot override deterministic policy. `classifier.py` retains the optional Qwen
   generative adapter with a small strict `RiskDecision` contract. Both are
   direct local endpoints with no tools and never target this router.
 - `routing.py` owns fast paths, classifier fallback, capability filtering,
@@ -47,9 +47,9 @@ local-first-model-router
 - `policy.py` owns reusable privacy and policy predicates.
 - `probes.py` and `metrics.py` own measured performance evidence. They do not
   mark a model capable or successful by implication.
-- `audit.py` owns sanitized trace records. Request content is not stored.
-  Route records include the effective tool-authority level, but not tool
-  schemas, arguments, prompts, or responses.
+- `audit.py` owns sanitized trace and provider-usage records. Request content
+  is not stored. Route records include effective tool authority and classifier
+  fingerprint; usage records contain only normalized token counts.
 
 ## Policy precedence
 
@@ -58,7 +58,7 @@ local-first-model-router
 3. Required capability checks against explicit declared/measured fields.
 4. Backend health and loaded/sleeping availability.
 5. Deterministic fast-path classification.
-6. Direct local EmbeddingGemma classification only when the request is ambiguous.
+6. Direct local embedding classification only when the request is ambiguous.
 7. Confidence threshold and safe escalation.
 8. Configured cost/latency/quality tier policy and bounded fallback.
 
@@ -83,8 +83,8 @@ The first public surface is intentionally narrow: `/v1/chat/completions`,
 Responses `input` is converted into a routing-only message view; the original
 request is passed to the selected Responses-capable backend. Streaming is
 passed through as an SSE byte stream when requested and supported by the
-selected backend; the router does not attempt to reconstruct streaming tool
-calls.
+selected backend; usage is recorded only when an upstream usage event is
+present. The router does not attempt to reconstruct streaming tool calls.
 
 ## Persistent runtime configuration
 
@@ -102,4 +102,6 @@ No model name is treated as an intelligence ranking.
 
 Persistent serving writes sanitized route events to a local JSONL file by
 default. Debug mode increases operational diagnostics only; it does not enable
-raw prompt or response capture.
+raw prompt or response capture. An optional environment-backed bearer token can
+protect inference, model discovery, and diagnostics while `/health` remains
+public.

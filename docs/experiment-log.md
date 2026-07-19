@@ -145,7 +145,7 @@ ordinary chat response, but a forced routing-function request produced no
 OpenAI `tool_calls` array. The endpoint emitted raw function-call syntax in
 assistant content and ended with `finish_reason=length`. This setup is not a
 clean native function-call classifier. The router intentionally does not add
-local-tool-proxy-style protocol repair.
+tool-call protocol repair.
 
 Artifact: [`functiongemma-270m-it-q8_0-probe.json`](../eval/results/functiongemma-270m-it-q8_0-probe.json).
 
@@ -358,6 +358,50 @@ tool-call turns remained premium in the aggressive run. The direct API smoke
 test above proves the aggressive read-only branch works, but this harness run
 does not measure the additional local coverage that an authority-aware coding
 harness could permit.
+
+## 2026-07-19 — Classifier and accounting implementation milestone
+
+The routing boundary now treats the request envelope—not prose—as the source of
+tool-call, structured-output, and vision requirements. Deterministic policy
+remains authoritative for explicit overrides, privacy, capability, health,
+fallback, and tool authority. High-assurance deployments can set unknown
+sensitivity to `local_only`; the compatibility default remains `public` and is
+documented as unable to detect all sensitive content.
+
+The embedding signal accepts a prompt-redacted k-nearest-neighbor artifact
+trained by `eval/train_embedding_knn.py`. Query embeddings use the explicit
+classification prefix, prototypes/documents use a separate prefix, and the
+artifact includes a calibration table plus fingerprint. The held-out classifier
+run and any threshold sweep must be regenerated after a model, prefix, label,
+or artifact change; this implementation milestone does not claim new model
+accuracy until those live runs are completed.
+
+Completed responses now produce redacted `route_usage` audit events when the
+provider reports usage, including streaming usage when present. Harness result
+summaries can separate local and remote token counts and report unaccounted
+routes. Missing provider usage remains unknown rather than inferred from raw
+messages, so token savings are measurable only for providers that return usage.
+
+The optional bearer ingress token protects inference, model discovery, and
+diagnostics while leaving `/health` available. It is separate from the trusted
+tool-authority header and both values remain outside tracked configuration.
+
+## 2026-07-19 — Prompt-prefixed embedding k-NN evaluation
+
+The development fixture was embedded with the classification query prefix and
+used to train a local k-NN artifact with a monotonic margin calibration table.
+On the 60-case development split, the artifact reached 96.67% route-risk
+accuracy, supported 8 local candidates, and had 0 unsafe de-escalations. On the
+separate 30-case held-out split, it reached 100% accuracy, supported 1 local
+candidate (3.33% safe-local coverage), and had 0 unsafe de-escalations. Embedding
+request success was 100% on both sets; p50/p95 latency was 13.47/19.69 ms on
+development and 13.59/17.27 ms on held-out.
+
+This is strong evidence for the artifact on these fixtures, not universal model
+quality. Coverage remains deliberately conservative, the development artifact
+must not be treated as a held-out-trained model, and actual coding-task quality
+and token savings remain separate measurements. The redacted aggregate and
+fingerprint are in [`embedding-knn-evaluation-2026-07-19.json`](../eval/results/embedding-knn-evaluation-2026-07-19.json).
 
 OpenCode reported 201,488 aggregate tokens for the conservative alternate
 local control, 173,691 for aggressive-local, and 148,051 for forced premium.

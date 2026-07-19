@@ -104,6 +104,22 @@ def test_policy_profile_and_tool_authority_are_configurable(tmp_path, monkeypatc
     assert service.router.policy.max_local_tool_authority == "read_only"
 
 
+def test_configures_optional_ingress_token(tmp_path, monkeypatch):
+    path = tmp_path / "router.json"
+    path.write_text(json.dumps({
+        "local": {"base_url": "http://local/v1", "model": "local"},
+        "security": {"ingress_token_env": "ROUTER_TOKEN"},
+    }))
+    monkeypatch.setenv("ROUTER_TOKEN", "token-value")
+
+    def fake_discover(base_url, *, client, timeout_seconds):
+        return [ModelRecord(id="local", source="test", status="loaded")]
+
+    monkeypatch.setattr(config_module, "discover_llama_models", fake_discover)
+    service = config_module.build_service(str(path))
+    assert service.ingress_token == "token-value"
+
+
 def test_default_classifier_is_embedding_when_kind_is_omitted(tmp_path, monkeypatch):
     path = tmp_path / "router.json"
     path.write_text(json.dumps({"local": {"base_url": "http://local/v1", "model": "local"}}))

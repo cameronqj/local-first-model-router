@@ -73,8 +73,8 @@ def run(base_url: str, model: str, *, timeout: float, max_tokens: int, cases_pat
     return {
         "evaluation": "routing-classifier",
         "generated_at": datetime.now(timezone.utc).isoformat(),
-        "endpoint": base_url,
-        "model": model,
+        "endpoint_saved": False,
+        "model_saved": False,
         "max_tokens": max_tokens,
         "timeout_seconds": timeout,
         "prompt_content_saved": False,

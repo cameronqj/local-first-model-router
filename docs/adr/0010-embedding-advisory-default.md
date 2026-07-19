@@ -6,11 +6,12 @@
 ## Decision
 
 Use a local EmbeddingGemma endpoint for ambiguous requests by default. The
-embedding signal compares the request with routine, complex, and unknown
-prototypes. A routine result supports a local candidate only when both
-similarity and margin thresholds pass. Otherwise the signal escalates or
-abstains. Deterministic policy still has final authority and high-risk fast
-paths never reach this classifier.
+embedding signal uses prefixed query/document inputs. A versioned local
+k-nearest-neighbor artifact trained on development exemplars is preferred; the
+small prototype set is a bootstrap fallback. A routine result supports a local
+candidate only when similarity, margin, and calibrated confidence gates pass.
+Otherwise the signal recommends escalation. Deterministic policy still has
+final authority and high-risk fast paths never reach this classifier.
 
 Keep the Qwen generative adapter and its evaluation artifacts, but require
 `classifier.kind=generative` to select it.
@@ -35,3 +36,5 @@ not a universal quality or cost claim.
   that more traffic can be retained without unsafe de-escalation.
 - Estimated cost savings remain unmeasured because task success and provider
   pricing are not established by this experiment.
+- The artifact fingerprint must be included in route audit and evaluation
+  output so threshold changes cannot silently reuse stale measurements.

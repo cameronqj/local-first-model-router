@@ -41,20 +41,17 @@ def _text(messages: Sequence[dict[str, Any]]) -> str:
     return " ".join(parts).lower()
 
 
-def deterministic_capabilities(messages: Sequence[dict[str, Any]]) -> list[str]:
-    """Derive capability requirements from request structure and explicit words."""
+def deterministic_capabilities(
+    messages: Sequence[dict[str, Any]],
+    *,
+    required_capabilities: Optional[Sequence[str]] = None,
+) -> list[str]:
+    """Derive context-safe requirements plus capabilities parsed by the caller."""
 
     text = _text(messages)
     capabilities: set[str] = set()
-    if any(marker in text for marker in ("tool", "function call", "call a function", "use the api")):
-        capabilities.add("tool_call")
-    if any(marker in text for marker in ("json", "schema", "structured output", "extract fields")):
-        capabilities.add("structured_output")
-    if any(marker in text for marker in ("image", "vision", "visual", "screenshot")):
-        capabilities.add("vision")
-    if any(marker in text for marker in ("embedding", "vector representation")):
-        capabilities.add("embedding")
-    if len(text) > 6000 or any(marker in text for marker in ("long context", "entire repository", "full codebase")):
+    capabilities.update(required_capabilities or ())
+    if len(text) > 6000:
         capabilities.add("long_context")
     return sorted(capabilities)
 
@@ -64,12 +61,19 @@ def fast_path(
     *,
     explicit_sensitivity: Optional[str] = None,
     required_capabilities: Optional[Sequence[str]] = None,
+    unknown_sensitivity_mode: str = "public",
 ) -> Optional[RoutingDecision]:
     """Classify obvious cases without spending a call on the local classifier."""
 
     text = _text(messages)
-    sensitivity = infer_sensitivity(list(messages), explicit_sensitivity)
-    derived_capabilities = set(deterministic_capabilities(messages)) | set(required_capabilities or ())
+    sensitivity = infer_sensitivity(
+        list(messages),
+        explicit_sensitivity,
+        unknown_default="private" if unknown_sensitivity_mode == "local_only" else "public",
+    )
+    derived_capabilities = set(
+        deterministic_capabilities(messages, required_capabilities=required_capabilities)
+    )
     if any(word in text for word in ("architecture", "system design", "design a platform")):
         return RoutingDecision(
             intent="architecture", complexity="high", required_capabilities=sorted(derived_capabilities | {"long_context"}),
@@ -82,17 +86,18 @@ def fast_path(
             confidence=0.98, recommended_tier="premium_remote",
             rationale_summary="Planning language is escalated for quality and decomposition risk.",
         )
-    if any(word in text for word in ("tool", "call a function", "use the api")):
+    if "tool_call" in derived_capabilities:
         return RoutingDecision(
             intent="tool_use", complexity="medium", required_capabilities=sorted(derived_capabilities | {"tool_call"}),
             sensitivity=sensitivity, confidence=0.9, recommended_tier="cheap_remote",
             rationale_summary="Tool use requires a declared and measured tool-call capability.",
         )
-    coding_markers = ("write code", "debug", "implement", "refactor", "function", "python")
+    coding_markers = ("write code", "debug", "implement", "python", "add a function", "rename")
     high_risk_coding_markers = (
         "production", "refactor", "concurrency", "race condition", "secure", "authentication",
         "credential", "rotation", "revocation", "robust", "streaming", "cancellation", "backpressure",
-        "retries", "observability", "parser", "service", "services",
+        "retries", "observability", "parser", "service boundary", "distributed system", "use tools",
+        "repository tools", "inspect a repository", "implement the requested change",
     )
     if any(word in text for word in coding_markers) and not any(marker in text for marker in high_risk_coding_markers):
         return RoutingDecision(
@@ -100,7 +105,7 @@ def fast_path(
             confidence=0.86, recommended_tier="local",
             rationale_summary="Coding request has a deterministic medium-complexity fast path.",
         )
-    if any(word in text for word in ("json", "extract fields", "structured output")):
+    if "structured_output" in derived_capabilities:
         return RoutingDecision(
             intent="structured_extraction", complexity="low", required_capabilities=sorted(derived_capabilities | {"structured_output"}),
             sensitivity=sensitivity, confidence=0.9, recommended_tier="local",
@@ -121,6 +126,65 @@ def fast_path(
             rationale_summary="Short request matched the deterministic routine fast path.",
         )
     return None
+
+
+def apply_confidence_policy(
+    decision: RoutingDecision,
+    route_risk: str,
+    reason_code: str,
+    *,
+    threshold: float,
+) -> tuple[RoutingDecision, str]:
+    """Apply the classifier confidence gate exactly once."""
+
+    if decision.confidence < threshold or route_risk == "unknown":
+        decision = decision.model_copy(update={"recommended_tier": "premium_remote"})
+        if reason_code != "classifier_failure_fallback":
+            reason_code = "low_classifier_confidence"
+    return decision, reason_code
+
+
+def apply_sensitivity_policy(
+    decision: RoutingDecision,
+    *,
+    explicit_sensitivity: Optional[str],
+    inferred_sensitivity: Optional[str] = None,
+    unknown_sensitivity_mode: str,
+) -> tuple[RoutingDecision, str]:
+    """Apply explicit and inferred sensitivity/egress policy."""
+
+    if explicit_sensitivity in {"public", "private", "confidential"}:
+        decision = decision.model_copy(update={"sensitivity": explicit_sensitivity})
+    elif inferred_sensitivity in {"private", "confidential"}:
+        decision = decision.model_copy(update={"sensitivity": inferred_sensitivity})
+    if decision.sensitivity in {"private", "confidential"}:
+        return decision.model_copy(update={"recommended_tier": "local"}), "privacy_local_only"
+    return decision, ""
+
+
+def apply_profile_policy(
+    decision: RoutingDecision,
+    *,
+    policy: RouterPolicy,
+    tool_authority: str,
+) -> tuple[RoutingDecision, str, bool]:
+    """Apply opt-in profile behavior; return whether local authority is blocked."""
+
+    if policy.profile == "forced_local":
+        blocked = "tool_call" in decision.required_capabilities and not policy.local_tool_authority_allowed(tool_authority)
+        if blocked:
+            return decision.model_copy(update={"recommended_tier": "premium_remote"}), "local_tool_authority_required", True
+        return decision.model_copy(update={"recommended_tier": "local"}), "forced_local_diagnostic", False
+    if policy.profile == "forced_premium" and decision.sensitivity == "public":
+        return decision.model_copy(update={"recommended_tier": "premium_remote"}), "forced_premium_control", False
+    if (
+        policy.profile == "aggressive_local"
+        and decision.recommended_tier == "cheap_remote"
+        and "tool_call" in decision.required_capabilities
+        and policy.local_tool_authority_allowed(tool_authority)
+    ):
+        return decision.model_copy(update={"recommended_tier": "local"}), "aggressive_local_read_only_tool", False
+    return decision, "", False
 
 
 class Router:
@@ -180,8 +244,18 @@ class Router:
             ],
         }
 
-    def _no_safe_backend(self, message: str, decision: RoutingDecision) -> NoSafeBackendError:
-        return NoSafeBackendError(message, details=self._rejection_details(decision))
+    def _no_safe_backend(
+        self,
+        message: str,
+        decision: RoutingDecision,
+        *,
+        reason_code: str = "no_safe_backend",
+    ) -> NoSafeBackendError:
+        return NoSafeBackendError(
+            message,
+            reason_code=reason_code,
+            details=self._rejection_details(decision),
+        )
 
     def _explicit_model(
         self, model_id: str, decision: RoutingDecision, requested_provider: Optional[str] = None
@@ -196,7 +270,13 @@ class Router:
             if backend.enabled and backend.healthy and model is not None:
                 if all(model.supports(capability) for capability in decision.required_capabilities):
                     matches.append((backend, model.id))
-        return matches[0] if len(matches) == 1 else None
+        if len(matches) > 1:
+            raise self._no_safe_backend(
+                "explicit model is ambiguous across permitted backends",
+                decision,
+                reason_code="ambiguous_model_override",
+            )
+        return matches[0] if matches else None
 
     def _select(
         self,
@@ -248,11 +328,15 @@ class Router:
         tool_authority: str = "none",
     ) -> RoutePlan:
         trace_id = new_trace_id()
-        deterministic_requirements = sorted(set(deterministic_capabilities(messages)) | set(required_capabilities or ()))
+        deterministic_requirements = deterministic_capabilities(
+            messages,
+            required_capabilities=required_capabilities,
+        )
         decision = fast_path(
             messages,
             explicit_sensitivity=explicit_sensitivity,
             required_capabilities=deterministic_requirements,
+            unknown_sensitivity_mode=self.policy.unknown_sensitivity_mode,
         )
         classifier_reason = "fast_path"
         route_risk = "routine" if decision is not None and decision.recommended_tier == "local" else "complex"
@@ -267,7 +351,13 @@ class Router:
                         intent="routine" if signal.route_risk == "routine" else "planning",
                         complexity="low" if signal.route_risk == "routine" else "high",
                         required_capabilities=deterministic_requirements,
-                        sensitivity=infer_sensitivity(list(messages), explicit_sensitivity),
+                        sensitivity=infer_sensitivity(
+                            list(messages),
+                            explicit_sensitivity,
+                            unknown_default=(
+                                "private" if self.policy.unknown_sensitivity_mode == "local_only" else "public"
+                            ),
+                        ),
                         confidence=signal.confidence,
                         recommended_tier=recommended_tier,
                         rationale_summary="Advisory risk classifier signal; deterministic policy remains authoritative.",
@@ -281,50 +371,54 @@ class Router:
                 route_risk = "unknown"
                 decision = RoutingDecision(
                     intent="planning", complexity="high", required_capabilities=deterministic_requirements,
-                    sensitivity=infer_sensitivity(list(messages), explicit_sensitivity), confidence=0.0,
+                    sensitivity=infer_sensitivity(
+                        list(messages),
+                        explicit_sensitivity,
+                        unknown_default=(
+                            "private" if self.policy.unknown_sensitivity_mode == "local_only" else "public"
+                        ),
+                    ),
+                    confidence=0.0,
                     recommended_tier="premium_remote",
                     rationale_summary="Classifier unavailable; safe escalation policy applies.",
                 )
                 classifier_reason = "classifier_failure_fallback"
 
-        reason = classifier_reason
-        if decision.confidence < self.policy.confidence_threshold or route_risk == "unknown":
-            decision = decision.model_copy(update={"recommended_tier": "premium_remote"})
-            if classifier_reason != "classifier_failure_fallback":
-                reason = "low_classifier_confidence"
-        if explicit_sensitivity in {"public", "private", "confidential"} and decision.sensitivity != explicit_sensitivity:
-            decision = decision.model_copy(update={"sensitivity": explicit_sensitivity})
-        if decision.sensitivity in {"private", "confidential"}:
-            reason = "privacy_local_only"
-            if decision.recommended_tier != "local":
-                decision = decision.model_copy(update={"recommended_tier": "local"})
-
-        if self.policy.profile == "forced_local":
-            if "tool_call" in decision.required_capabilities and not self.policy.local_tool_authority_allowed(tool_authority):
-                decision = decision.model_copy(update={"recommended_tier": "premium_remote"})
-                reason = "local_tool_authority_required"
-            else:
-                decision = decision.model_copy(update={"recommended_tier": "local"})
-                reason = "forced_local_diagnostic"
-        elif self.policy.profile == "forced_premium" and decision.sensitivity == "public":
-            decision = decision.model_copy(update={"recommended_tier": "premium_remote"})
-            reason = "forced_premium_control"
-        elif (
-            self.policy.profile == "aggressive_local"
-            and decision.recommended_tier == "cheap_remote"
-            and "tool_call" in decision.required_capabilities
-            and self.policy.local_tool_authority_allowed(tool_authority)
-        ):
-            decision = decision.model_copy(update={"recommended_tier": "local"})
-            reason = "aggressive_local_read_only_tool"
+        decision, reason = apply_confidence_policy(
+            decision,
+            route_risk,
+            classifier_reason,
+            threshold=self.policy.confidence_threshold,
+        )
+        decision, sensitivity_reason = apply_sensitivity_policy(
+            decision,
+            explicit_sensitivity=explicit_sensitivity,
+            inferred_sensitivity=infer_sensitivity(
+                list(messages),
+                explicit_sensitivity,
+                unknown_default=(
+                    "private" if self.policy.unknown_sensitivity_mode == "local_only" else "public"
+                ),
+            ),
+            unknown_sensitivity_mode=self.policy.unknown_sensitivity_mode,
+        )
+        if sensitivity_reason:
+            reason = sensitivity_reason
+        decision, profile_reason, authority_blocked = apply_profile_policy(
+            decision,
+            policy=self.policy,
+            tool_authority=tool_authority,
+        )
+        if profile_reason:
+            reason = profile_reason
 
         try:
-            if (
-                self.policy.profile == "forced_local"
-                and "tool_call" in decision.required_capabilities
-                and not self.policy.local_tool_authority_allowed(tool_authority)
-            ):
-                raise self._no_safe_backend("forced-local diagnostic requires explicit local tool authority", decision)
+            if authority_blocked:
+                raise self._no_safe_backend(
+                    "forced-local diagnostic requires explicit local tool authority",
+                    decision,
+                    reason_code="local_tool_authority_required",
+                )
             backend, model_id, fallback_used, reason = self._select(
                 decision,
                 requested_model=requested_model,
@@ -350,6 +444,7 @@ class Router:
                 reason_code=reason,
                 fallback_used=fallback_used,
                 tool_authority=tool_authority,
+                classifier_fingerprint=getattr(self.classifier, "fingerprint", "unknown"),
             )
         )
         return RoutePlan(

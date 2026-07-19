@@ -11,6 +11,8 @@ from typing import Any, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from .metrics import TokenUsage
+
 
 def new_trace_id() -> str:
     return f"route-{secrets.token_hex(8)}"
@@ -43,6 +45,20 @@ class RouteAudit(BaseModel):
     reason_code: str
     fallback_used: bool
     tool_authority: str = "none"
+    classifier_fingerprint: str = "unknown"
+
+
+class RouteUsage(BaseModel):
+    """Redacted provider usage associated with one route trace."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    event_type: str = "route_usage"
+    trace_id: str = Field(pattern=r"^route-")
+    selected_tier: str
+    selected_model: str
+    usage: TokenUsage
+    streamed: bool = False
 
 
 class RouteRejection(BaseModel):
@@ -64,6 +80,7 @@ class AuditRecorder:
         self.logger = logging.getLogger("local_first_model_router.audit")
         self.events: list[RouteAudit] = []
         self.rejections: list[RouteRejection] = []
+        self.usage_events: list[RouteUsage] = []
 
     def record(self, event: RouteAudit) -> RouteAudit:
         self.events.append(event)
@@ -89,10 +106,22 @@ class AuditRecorder:
                 handle.write(rendered + "\n")
         return event
 
+    def record_usage(self, event: RouteUsage) -> RouteUsage:
+        self.usage_events.append(event)
+        rendered = json.dumps(event.model_dump(), sort_keys=True)
+        self.logger.info("route_usage %s", rendered)
+        if self.log_path:
+            path = Path(self.log_path)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with path.open("a", encoding="utf-8") as handle:
+                handle.write(rendered + "\n")
+        return event
+
     def diagnostics(self) -> dict[str, Any]:
         return {
             "events": [event.model_dump() for event in self.events],
             "rejections": [event.model_dump() for event in self.rejections],
+            "usage_events": [event.model_dump() for event in self.usage_events],
             "debug": self.debug,
         }
 

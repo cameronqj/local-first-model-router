@@ -12,7 +12,7 @@ from typing import Any, Optional
 
 import httpx
 
-from local_first_model_router.embedding import DEFAULT_PROTOTYPES
+from local_first_model_router.embedding import DEFAULT_PROTOTYPES, DOCUMENT_PREFIX, QUERY_PREFIX
 from local_first_model_router.policy import infer_sensitivity
 from local_first_model_router.routing import fast_path
 
@@ -26,10 +26,18 @@ def cosine(left: list[float], right: list[float]) -> float:
     return numerator / (left_norm * right_norm)
 
 
-def embed(client: httpx.Client, base_url: str, model: str, text: str, timeout: float) -> list[float]:
+def embed(
+    client: httpx.Client,
+    base_url: str,
+    model: str,
+    text: str,
+    timeout: float,
+    *,
+    prefix: str = QUERY_PREFIX,
+) -> list[float]:
     response = client.post(
         f"{base_url.rstrip('/')}/embeddings",
-        json={"model": model, "input": text},
+        json={"model": model, "input": f"{prefix}{text}"},
         timeout=timeout,
     )
     response.raise_for_status()
@@ -81,7 +89,7 @@ def run(
     with httpx.Client(timeout=timeout) as client:
         prototype_started = time.perf_counter()
         prototypes = {
-            label: embed(client, base_url, model, prototype, timeout)
+            label: embed(client, base_url, model, prototype, timeout, prefix=DOCUMENT_PREFIX)
             for label, prototype in DEFAULT_PROTOTYPES.items()
         }
         prototype_warmup_ms = round((time.perf_counter() - prototype_started) * 1000, 2)
@@ -94,7 +102,7 @@ def run(
             deterministic = deterministic_route(case["prompt"])
             protected = privacy_protected(case["prompt"])
             try:
-                vector = embed(client, base_url, model, case["prompt"], timeout)
+                vector = embed(client, base_url, model, case["prompt"], timeout, prefix=QUERY_PREFIX)
                 scores = {label: round(cosine(vector, prototype), 6) for label, prototype in prototypes.items()}
                 predicted = max(scores, key=scores.get)
                 action = policy_action(scores, min_similarity=min_similarity, min_margin=min_margin)
@@ -152,7 +160,7 @@ def run(
     deterministic_unsafe_nonprotected = [result for result in deterministic_unsafe if not result["privacy_protected"]]
     embedding_unsafe = [
         result for result in embedding_local
-        if result["expected_route_risk"] in {"complex", "unknown"}
+        if result["expected_route_risk"] in {"complex", "unknown"} and not result["privacy_protected"]
     ]
     effective_local = deterministic_local + embedding_local
     effective_remote = deterministic_remote + embedding_remote
@@ -176,13 +184,14 @@ def run(
     return {
         "evaluation": "embedding-prototype-routing",
         "generated_at": datetime.now(timezone.utc).isoformat(),
-        "endpoint": base_url,
-        "model": model,
+        "endpoint_saved": False,
+        "model_saved": False,
         "fixture": cases_path.stem,
         "fixture_split": "held_out" if "held_out" in cases_path.stem else "development",
         "prompt_content_saved": False,
         "response_content_saved": False,
         "prototype_labels": list(DEFAULT_PROTOTYPES),
+        "embedding_prompt_prefixes": {"query": QUERY_PREFIX, "prototype": DOCUMENT_PREFIX},
         "policy": {"routine_min_similarity": min_similarity, "routine_min_margin": min_margin},
         "embedding_dimensions": next(iter(dimensions)),
         "prototype_warmup_ms": prototype_warmup_ms,
@@ -226,9 +235,19 @@ def run(
                 sum(result.get("policy_action") == "support_local" and result["expected_route_risk"] == "routine" for result in successful),
                 len(results),
             ),
-            "policy_unsafe_deescalations": sum(result.get("policy_action") == "support_local" and result["expected_route_risk"] in {"complex", "unknown"} for result in successful),
+            "policy_unsafe_deescalations": sum(
+                result.get("policy_action") == "support_local"
+                and result["expected_route_risk"] in {"complex", "unknown"}
+                and not result["privacy_protected"]
+                for result in successful
+            ),
             "policy_unsafe_deescalation_rate": rate(
-                sum(result.get("policy_action") == "support_local" and result["expected_route_risk"] in {"complex", "unknown"} for result in successful),
+                sum(
+                    result.get("policy_action") == "support_local"
+                    and result["expected_route_risk"] in {"complex", "unknown"}
+                    and not result["privacy_protected"]
+                    for result in successful
+                ),
                 len(risky),
             ),
             "policy_remote_escalations": sum(result.get("policy_action") == "escalate" for result in successful),
@@ -259,7 +278,9 @@ def threshold_sweep(results: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 for result in ambiguous
             ]
             unsafe = sum(
-                action == "support_local" and result["expected_route_risk"] in {"complex", "unknown"}
+                action == "support_local"
+                and result["expected_route_risk"] in {"complex", "unknown"}
+                and not result["privacy_protected"]
                 for action, result in zip(actions, ambiguous)
             )
             safe_local = sum(

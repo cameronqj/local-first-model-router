@@ -30,7 +30,10 @@ def test_planning_request_escalates(local_backend, remote_backend):
 
 
 def test_tool_request_is_not_misclassified_as_local_coding():
-    decision = fast_path([{"role": "user", "content": "Call a function to inspect the repository."}])
+    decision = fast_path(
+        [{"role": "user", "content": "Call a function to inspect the repository."}],
+        required_capabilities=["tool_call"],
+    )
     assert decision is not None
     assert decision.intent == "tool_use"
     assert decision.recommended_tier == "cheap_remote"
@@ -44,10 +47,14 @@ def test_aggressive_local_requires_explicit_read_only_tool_authority(local_backe
         fallback_tiers={"local": ("premium_remote",), "cheap_remote": ("premium_remote",), "premium_remote": ()},
     )
     router = Router(backends=[local_backend, remote_backend], classifier=FakeClassifier(decision()), policy=policy)
-    denied = router.route([{"role": "user", "content": "Call a function to inspect the repository."}])
+    denied = router.route(
+        [{"role": "user", "content": "Call a function to inspect the repository."}],
+        required_capabilities=["tool_call"],
+    )
     assert denied.selected_tier == "premium_remote"
     allowed = router.route(
         [{"role": "user", "content": "Call a function to inspect the repository."}],
+        required_capabilities=["tool_call"],
         tool_authority="read_only",
     )
     assert allowed.selected_tier == "local"
@@ -63,8 +70,9 @@ def test_aggressive_local_does_not_grant_write_tool_authority(local_backend, rem
     )
     router = Router(backends=[local_backend, remote_backend], classifier=FakeClassifier(decision()), policy=policy)
     plan = router.route(
-        [{"role": "user", "content": "Call a function to write the file."}],
-        tool_authority="write",
+            [{"role": "user", "content": "Call a function to write the file."}],
+            required_capabilities=["tool_call"],
+            tool_authority="write",
     )
     assert plan.selected_tier == "premium_remote"
 
@@ -92,8 +100,9 @@ def test_forced_local_is_diagnostic_and_does_not_bypass_tool_authority(local_bac
 
     try:
         router.route(
-            [{"role": "user", "content": "Call a function to execute a command."}],
-            tool_authority="none",
+                [{"role": "user", "content": "Call a function to execute a command."}],
+                required_capabilities=["tool_call"],
+                tool_authority="none",
         )
     except NoSafeBackendError as exc:
         assert "tool authority" in str(exc)
@@ -152,7 +161,10 @@ def test_unknown_capability_prevents_unsafe_routing(local_backend, remote_backen
     remote_backend.models[0].capabilities = {}
     router = Router(backends=[local_backend, remote_backend], classifier=FakeClassifier(decision()))
     try:
-        router.route([{"role": "user", "content": "extract structured output as JSON"}])
+        router.route(
+            [{"role": "user", "content": "extract structured output as JSON"}],
+            required_capabilities=["structured_output"],
+        )
     except NoSafeBackendError:
         pass
     else:

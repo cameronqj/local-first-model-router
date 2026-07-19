@@ -22,9 +22,16 @@ class NoSafeBackendError(RoutingError):
 
     reason_code = "no_safe_backend"
 
-    def __init__(self, message: str, *, details: Optional[dict[str, object]] = None) -> None:
+    def __init__(
+        self,
+        message: str,
+        *,
+        details: Optional[dict[str, object]] = None,
+        reason_code: str = "no_safe_backend",
+    ) -> None:
         super().__init__(message)
         self.details = details or {}
+        self.reason_code = reason_code
 
 
 class CapabilityError(RoutingError):

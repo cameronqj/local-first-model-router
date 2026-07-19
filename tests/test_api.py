@@ -3,7 +3,7 @@ import json
 import httpx
 from fastapi.testclient import TestClient
 
-from local_first_model_router.api import RouterService, create_app
+from local_first_model_router.api import RouterService, _request_capabilities, create_app
 from local_first_model_router.catalog import ModelCatalog
 from local_first_model_router.classifier import FakeClassifier, RoutingDecision
 from local_first_model_router.policy import RouterPolicy
@@ -12,7 +12,14 @@ from local_first_model_router.routing import Router
 
 def test_openai_request_and_response_pass_through(local_backend):
     def handler(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(200, json={"id": "chatcmpl-test", "choices": [{"message": {"content": "4"}}]})
+        return httpx.Response(
+            200,
+            json={
+                "id": "chatcmpl-test",
+                "choices": [{"message": {"content": "4"}}],
+                "usage": {"prompt_tokens": 5, "completion_tokens": 2, "total_tokens": 7},
+            },
+        )
 
     local_backend.client = httpx.Client(transport=httpx.MockTransport(handler))
     router = Router(
@@ -29,6 +36,7 @@ def test_openai_request_and_response_pass_through(local_backend):
     assert response.status_code == 200
     assert response.json()["id"] == "chatcmpl-test"
     assert response.headers["x-local-first-trace-id"].startswith("route-")
+    assert client.get("/diagnostics/routing").json()["usage_events"][0]["usage"]["total_tokens"] == 7
     models = client.get("/v1/models").json()["data"]
     assert models[0]["id"] == "local-model"
     assert models[-1]["id"] == "local-first-router"
@@ -52,7 +60,9 @@ def test_responses_request_and_response_pass_through(remote_backend):
             confidence=0.9, recommended_tier="premium_remote", rationale_summary="routine",
         )),
     )
-    response = TestClient(create_app(RouterService(router=router))).post(
+    service = RouterService(router=router)
+    client = TestClient(create_app(service))
+    response = client.post(
         "/v1/responses",
         json={
             "model": "local-first-router",
@@ -63,6 +73,26 @@ def test_responses_request_and_response_pass_through(remote_backend):
     assert response.status_code == 200
     assert response.json()["id"] == "resp-test"
     assert response.headers["x-local-first-trace-id"].startswith("route-")
+
+
+def test_capabilities_come_from_request_envelope_not_prose():
+    messages = [{"role": "user", "content": "Call a function and return JSON with an image."}]
+    assert _request_capabilities({"messages": messages}, messages, endpoint_capability="chat_completions") == []
+    assert _request_capabilities(
+        {
+            "tools": [{"type": "function"}],
+            "response_format": {"type": "json_object"},
+        },
+        messages,
+        endpoint_capability="chat_completions",
+    ) == ["structured_output", "tool_call"]
+    image_messages = [{"role": "user", "content": [{"type": "input_image", "image_url": "redacted"}]}]
+    assert _request_capabilities({}, image_messages, endpoint_capability="chat_completions") == ["vision"]
+    assert _request_capabilities(
+        {"input": [{"type": "input_image", "image_url": "redacted"}]},
+        [{"role": "user", "content": "image"}],
+        endpoint_capability="responses",
+    ) == ["responses", "vision"]
 
 
 def test_responses_request_does_not_use_backend_without_responses_capability(local_backend):
@@ -126,7 +156,11 @@ def test_openai_stream_is_passed_through(local_backend):
         return httpx.Response(
             200,
             headers={"content-type": "text/event-stream"},
-            content=b"data: {\"choices\":[{\"delta\":{\"content\":\"hello\"}}]}\n\ndata: [DONE]\n\n",
+            content=(
+                b'data: {"choices":[{"delta":{"content":"hello"}}]}\n\n'
+                b'data: {"usage":{"prompt_tokens":3,"completion_tokens":1,"total_tokens":4}}\n\n'
+                b"data: [DONE]\n\n"
+            ),
         )
 
     local_backend.client = httpx.Client(transport=httpx.MockTransport(handler))
@@ -137,13 +171,30 @@ def test_openai_stream_is_passed_through(local_backend):
             confidence=0.9, recommended_tier="local", rationale_summary="routine",
         )),
     )
-    response = TestClient(create_app(RouterService(router=router))).post(
+    service = RouterService(router=router)
+    response = TestClient(create_app(service)).post(
         "/v1/chat/completions",
         json={"model": "local-first-router", "messages": [{"role": "user", "content": "hello"}], "stream": True},
     )
     assert response.status_code == 200
     assert "data: [DONE]" in response.text
     assert response.headers["x-local-first-trace-id"].startswith("route-")
+    assert len(service.router.audit.usage_events) == 1
+    assert service.router.audit.usage_events[0].usage.total_tokens == 4
+
+
+def test_ingress_bearer_token_protects_provider_routes(local_backend):
+    router = Router(
+        backends=[local_backend],
+        classifier=FakeClassifier(RoutingDecision(
+            intent="routine", complexity="low", required_capabilities=[], sensitivity="public",
+            confidence=0.9, recommended_tier="local", rationale_summary="routine",
+        )),
+    )
+    client = TestClient(create_app(RouterService(router=router, ingress_token="test-token")))
+    assert client.get("/health").status_code == 200
+    assert client.get("/v1/models").status_code == 401
+    assert client.get("/v1/models", headers={"Authorization": "Bearer test-token"}).status_code == 200
 
 
 def test_stream_provider_error_is_returned_as_bad_gateway(local_backend):
