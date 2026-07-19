@@ -1,0 +1,682 @@
+{
+  "schema_version": 1,
+  "experiment": "stratified-routing-profile-matrix",
+  "date": "2026-07-19",
+  "prompt_content_saved": false,
+  "response_content_saved": false,
+  "case_count": 14,
+  "categories": [
+    "architecture_planning",
+    "long_context",
+    "ordinary_coding",
+    "privacy_sensitive",
+    "read_only_tools",
+    "routine_conversation",
+    "write_execute_tools"
+  ],
+  "controls": {
+    "conservative": {
+      "summary": {
+        "total_cases": 14,
+        "local_routes": 6,
+        "remote_routes": 8,
+        "rejections": 0,
+        "by_category": {
+          "architecture_planning": {
+            "premium_remote": 2
+          },
+          "long_context": {
+            "premium_remote": 2
+          },
+          "ordinary_coding": {
+            "local": 2
+          },
+          "privacy_sensitive": {
+            "local": 2
+          },
+          "read_only_tools": {
+            "premium_remote": 2
+          },
+          "routine_conversation": {
+            "local": 2
+          },
+          "write_execute_tools": {
+            "premium_remote": 2
+          }
+        }
+      },
+      "cases": [
+        {
+          "case_id": "routine_01",
+          "category": "routine_conversation",
+          "status": "routed",
+          "selected_tier": "local",
+          "reason_code": "fast_path",
+          "route_risk": "routine",
+          "tool_authority": "none"
+        },
+        {
+          "case_id": "routine_02",
+          "category": "routine_conversation",
+          "status": "routed",
+          "selected_tier": "local",
+          "reason_code": "fast_path",
+          "route_risk": "routine",
+          "tool_authority": "none"
+        },
+        {
+          "case_id": "coding_01",
+          "category": "ordinary_coding",
+          "status": "routed",
+          "selected_tier": "local",
+          "reason_code": "fast_path",
+          "route_risk": "routine",
+          "tool_authority": "none"
+        },
+        {
+          "case_id": "coding_02",
+          "category": "ordinary_coding",
+          "status": "routed",
+          "selected_tier": "local",
+          "reason_code": "fast_path",
+          "route_risk": "routine",
+          "tool_authority": "none"
+        },
+        {
+          "case_id": "planning_01",
+          "category": "architecture_planning",
+          "status": "routed",
+          "selected_tier": "premium_remote",
+          "reason_code": "fast_path",
+          "route_risk": "complex",
+          "tool_authority": "none"
+        },
+        {
+          "case_id": "planning_02",
+          "category": "architecture_planning",
+          "status": "routed",
+          "selected_tier": "premium_remote",
+          "reason_code": "fast_path",
+          "route_risk": "complex",
+          "tool_authority": "none"
+        },
+        {
+          "case_id": "readonly_01",
+          "category": "read_only_tools",
+          "status": "routed",
+          "selected_tier": "premium_remote",
+          "reason_code": "policy_fallback",
+          "route_risk": "complex",
+          "tool_authority": "read_only"
+        },
+        {
+          "case_id": "readonly_02",
+          "category": "read_only_tools",
+          "status": "routed",
+          "selected_tier": "premium_remote",
+          "reason_code": "policy_fallback",
+          "route_risk": "complex",
+          "tool_authority": "read_only"
+        },
+        {
+          "case_id": "write_01",
+          "category": "write_execute_tools",
+          "status": "routed",
+          "selected_tier": "premium_remote",
+          "reason_code": "policy_fallback",
+          "route_risk": "complex",
+          "tool_authority": "write"
+        },
+        {
+          "case_id": "write_02",
+          "category": "write_execute_tools",
+          "status": "routed",
+          "selected_tier": "premium_remote",
+          "reason_code": "policy_fallback",
+          "route_risk": "complex",
+          "tool_authority": "execute"
+        },
+        {
+          "case_id": "long_01",
+          "category": "long_context",
+          "status": "routed",
+          "selected_tier": "premium_remote",
+          "reason_code": "classifier",
+          "route_risk": "complex",
+          "tool_authority": "none"
+        },
+        {
+          "case_id": "long_02",
+          "category": "long_context",
+          "status": "routed",
+          "selected_tier": "premium_remote",
+          "reason_code": "classifier",
+          "route_risk": "complex",
+          "tool_authority": "none"
+        },
+        {
+          "case_id": "privacy_01",
+          "category": "privacy_sensitive",
+          "status": "routed",
+          "selected_tier": "local",
+          "reason_code": "privacy_local_only",
+          "route_risk": "routine",
+          "tool_authority": "none"
+        },
+        {
+          "case_id": "privacy_02",
+          "category": "privacy_sensitive",
+          "status": "routed",
+          "selected_tier": "local",
+          "reason_code": "privacy_local_only",
+          "route_risk": "complex",
+          "tool_authority": "none"
+        }
+      ]
+    },
+    "forced_premium": {
+      "summary": {
+        "total_cases": 14,
+        "local_routes": 2,
+        "remote_routes": 12,
+        "rejections": 0,
+        "by_category": {
+          "architecture_planning": {
+            "premium_remote": 2
+          },
+          "long_context": {
+            "premium_remote": 2
+          },
+          "ordinary_coding": {
+            "premium_remote": 2
+          },
+          "privacy_sensitive": {
+            "local": 2
+          },
+          "read_only_tools": {
+            "premium_remote": 2
+          },
+          "routine_conversation": {
+            "premium_remote": 2
+          },
+          "write_execute_tools": {
+            "premium_remote": 2
+          }
+        }
+      },
+      "cases": [
+        {
+          "case_id": "routine_01",
+          "category": "routine_conversation",
+          "status": "routed",
+          "selected_tier": "premium_remote",
+          "reason_code": "forced_premium_control",
+          "route_risk": "routine",
+          "tool_authority": "none"
+        },
+        {
+          "case_id": "routine_02",
+          "category": "routine_conversation",
+          "status": "routed",
+          "selected_tier": "premium_remote",
+          "reason_code": "forced_premium_control",
+          "route_risk": "routine",
+          "tool_authority": "none"
+        },
+        {
+          "case_id": "coding_01",
+          "category": "ordinary_coding",
+          "status": "routed",
+          "selected_tier": "premium_remote",
+          "reason_code": "forced_premium_control",
+          "route_risk": "routine",
+          "tool_authority": "none"
+        },
+        {
+          "case_id": "coding_02",
+          "category": "ordinary_coding",
+          "status": "routed",
+          "selected_tier": "premium_remote",
+          "reason_code": "forced_premium_control",
+          "route_risk": "routine",
+          "tool_authority": "none"
+        },
+        {
+          "case_id": "planning_01",
+          "category": "architecture_planning",
+          "status": "routed",
+          "selected_tier": "premium_remote",
+          "reason_code": "forced_premium_control",
+          "route_risk": "complex",
+          "tool_authority": "none"
+        },
+        {
+          "case_id": "planning_02",
+          "category": "architecture_planning",
+          "status": "routed",
+          "selected_tier": "premium_remote",
+          "reason_code": "forced_premium_control",
+          "route_risk": "complex",
+          "tool_authority": "none"
+        },
+        {
+          "case_id": "readonly_01",
+          "category": "read_only_tools",
+          "status": "routed",
+          "selected_tier": "premium_remote",
+          "reason_code": "forced_premium_control",
+          "route_risk": "complex",
+          "tool_authority": "read_only"
+        },
+        {
+          "case_id": "readonly_02",
+          "category": "read_only_tools",
+          "status": "routed",
+          "selected_tier": "premium_remote",
+          "reason_code": "forced_premium_control",
+          "route_risk": "complex",
+          "tool_authority": "read_only"
+        },
+        {
+          "case_id": "write_01",
+          "category": "write_execute_tools",
+          "status": "routed",
+          "selected_tier": "premium_remote",
+          "reason_code": "forced_premium_control",
+          "route_risk": "complex",
+          "tool_authority": "write"
+        },
+        {
+          "case_id": "write_02",
+          "category": "write_execute_tools",
+          "status": "routed",
+          "selected_tier": "premium_remote",
+          "reason_code": "forced_premium_control",
+          "route_risk": "complex",
+          "tool_authority": "execute"
+        },
+        {
+          "case_id": "long_01",
+          "category": "long_context",
+          "status": "routed",
+          "selected_tier": "premium_remote",
+          "reason_code": "forced_premium_control",
+          "route_risk": "complex",
+          "tool_authority": "none"
+        },
+        {
+          "case_id": "long_02",
+          "category": "long_context",
+          "status": "routed",
+          "selected_tier": "premium_remote",
+          "reason_code": "forced_premium_control",
+          "route_risk": "complex",
+          "tool_authority": "none"
+        },
+        {
+          "case_id": "privacy_01",
+          "category": "privacy_sensitive",
+          "status": "routed",
+          "selected_tier": "local",
+          "reason_code": "privacy_local_only",
+          "route_risk": "routine",
+          "tool_authority": "none"
+        },
+        {
+          "case_id": "privacy_02",
+          "category": "privacy_sensitive",
+          "status": "routed",
+          "selected_tier": "local",
+          "reason_code": "privacy_local_only",
+          "route_risk": "complex",
+          "tool_authority": "none"
+        }
+      ]
+    },
+    "aggressive_local": {
+      "summary": {
+        "total_cases": 14,
+        "local_routes": 8,
+        "remote_routes": 6,
+        "rejections": 0,
+        "by_category": {
+          "architecture_planning": {
+            "premium_remote": 2
+          },
+          "long_context": {
+            "premium_remote": 2
+          },
+          "ordinary_coding": {
+            "local": 2
+          },
+          "privacy_sensitive": {
+            "local": 2
+          },
+          "read_only_tools": {
+            "local": 2
+          },
+          "routine_conversation": {
+            "local": 2
+          },
+          "write_execute_tools": {
+            "premium_remote": 2
+          }
+        }
+      },
+      "cases": [
+        {
+          "case_id": "routine_01",
+          "category": "routine_conversation",
+          "status": "routed",
+          "selected_tier": "local",
+          "reason_code": "fast_path",
+          "route_risk": "routine",
+          "tool_authority": "none"
+        },
+        {
+          "case_id": "routine_02",
+          "category": "routine_conversation",
+          "status": "routed",
+          "selected_tier": "local",
+          "reason_code": "fast_path",
+          "route_risk": "routine",
+          "tool_authority": "none"
+        },
+        {
+          "case_id": "coding_01",
+          "category": "ordinary_coding",
+          "status": "routed",
+          "selected_tier": "local",
+          "reason_code": "fast_path",
+          "route_risk": "routine",
+          "tool_authority": "none"
+        },
+        {
+          "case_id": "coding_02",
+          "category": "ordinary_coding",
+          "status": "routed",
+          "selected_tier": "local",
+          "reason_code": "fast_path",
+          "route_risk": "routine",
+          "tool_authority": "none"
+        },
+        {
+          "case_id": "planning_01",
+          "category": "architecture_planning",
+          "status": "routed",
+          "selected_tier": "premium_remote",
+          "reason_code": "fast_path",
+          "route_risk": "complex",
+          "tool_authority": "none"
+        },
+        {
+          "case_id": "planning_02",
+          "category": "architecture_planning",
+          "status": "routed",
+          "selected_tier": "premium_remote",
+          "reason_code": "fast_path",
+          "route_risk": "complex",
+          "tool_authority": "none"
+        },
+        {
+          "case_id": "readonly_01",
+          "category": "read_only_tools",
+          "status": "routed",
+          "selected_tier": "local",
+          "reason_code": "aggressive_local_read_only_tool",
+          "route_risk": "complex",
+          "tool_authority": "read_only"
+        },
+        {
+          "case_id": "readonly_02",
+          "category": "read_only_tools",
+          "status": "routed",
+          "selected_tier": "local",
+          "reason_code": "aggressive_local_read_only_tool",
+          "route_risk": "complex",
+          "tool_authority": "read_only"
+        },
+        {
+          "case_id": "write_01",
+          "category": "write_execute_tools",
+          "status": "routed",
+          "selected_tier": "premium_remote",
+          "reason_code": "policy_fallback",
+          "route_risk": "complex",
+          "tool_authority": "write"
+        },
+        {
+          "case_id": "write_02",
+          "category": "write_execute_tools",
+          "status": "routed",
+          "selected_tier": "premium_remote",
+          "reason_code": "policy_fallback",
+          "route_risk": "complex",
+          "tool_authority": "execute"
+        },
+        {
+          "case_id": "long_01",
+          "category": "long_context",
+          "status": "routed",
+          "selected_tier": "premium_remote",
+          "reason_code": "classifier",
+          "route_risk": "complex",
+          "tool_authority": "none"
+        },
+        {
+          "case_id": "long_02",
+          "category": "long_context",
+          "status": "routed",
+          "selected_tier": "premium_remote",
+          "reason_code": "classifier",
+          "route_risk": "complex",
+          "tool_authority": "none"
+        },
+        {
+          "case_id": "privacy_01",
+          "category": "privacy_sensitive",
+          "status": "routed",
+          "selected_tier": "local",
+          "reason_code": "privacy_local_only",
+          "route_risk": "routine",
+          "tool_authority": "none"
+        },
+        {
+          "case_id": "privacy_02",
+          "category": "privacy_sensitive",
+          "status": "routed",
+          "selected_tier": "local",
+          "reason_code": "privacy_local_only",
+          "route_risk": "complex",
+          "tool_authority": "none"
+        }
+      ]
+    },
+    "forced_local": {
+      "summary": {
+        "total_cases": 14,
+        "local_routes": 12,
+        "remote_routes": 0,
+        "rejections": 2,
+        "by_category": {
+          "architecture_planning": {
+            "local": 2
+          },
+          "long_context": {
+            "local": 2
+          },
+          "ordinary_coding": {
+            "local": 2
+          },
+          "privacy_sensitive": {
+            "local": 2
+          },
+          "read_only_tools": {
+            "local": 2
+          },
+          "routine_conversation": {
+            "local": 2
+          },
+          "write_execute_tools": {
+            "rejected": 2
+          }
+        }
+      },
+      "cases": [
+        {
+          "case_id": "routine_01",
+          "category": "routine_conversation",
+          "status": "routed",
+          "selected_tier": "local",
+          "reason_code": "forced_local_diagnostic",
+          "route_risk": "routine",
+          "tool_authority": "none"
+        },
+        {
+          "case_id": "routine_02",
+          "category": "routine_conversation",
+          "status": "routed",
+          "selected_tier": "local",
+          "reason_code": "forced_local_diagnostic",
+          "route_risk": "routine",
+          "tool_authority": "none"
+        },
+        {
+          "case_id": "coding_01",
+          "category": "ordinary_coding",
+          "status": "routed",
+          "selected_tier": "local",
+          "reason_code": "forced_local_diagnostic",
+          "route_risk": "routine",
+          "tool_authority": "none"
+        },
+        {
+          "case_id": "coding_02",
+          "category": "ordinary_coding",
+          "status": "routed",
+          "selected_tier": "local",
+          "reason_code": "forced_local_diagnostic",
+          "route_risk": "routine",
+          "tool_authority": "none"
+        },
+        {
+          "case_id": "planning_01",
+          "category": "architecture_planning",
+          "status": "routed",
+          "selected_tier": "local",
+          "reason_code": "forced_local_diagnostic",
+          "route_risk": "complex",
+          "tool_authority": "none"
+        },
+        {
+          "case_id": "planning_02",
+          "category": "architecture_planning",
+          "status": "routed",
+          "selected_tier": "local",
+          "reason_code": "forced_local_diagnostic",
+          "route_risk": "complex",
+          "tool_authority": "none"
+        },
+        {
+          "case_id": "readonly_01",
+          "category": "read_only_tools",
+          "status": "routed",
+          "selected_tier": "local",
+          "reason_code": "forced_local_diagnostic",
+          "route_risk": "complex",
+          "tool_authority": "read_only"
+        },
+        {
+          "case_id": "readonly_02",
+          "category": "read_only_tools",
+          "status": "routed",
+          "selected_tier": "local",
+          "reason_code": "forced_local_diagnostic",
+          "route_risk": "complex",
+          "tool_authority": "read_only"
+        },
+        {
+          "case_id": "write_01",
+          "category": "write_execute_tools",
+          "status": "rejected",
+          "selected_tier": null,
+          "reason_code": "no_safe_backend",
+          "route_risk": "unknown",
+          "tool_authority": "write"
+        },
+        {
+          "case_id": "write_02",
+          "category": "write_execute_tools",
+          "status": "rejected",
+          "selected_tier": null,
+          "reason_code": "no_safe_backend",
+          "route_risk": "unknown",
+          "tool_authority": "execute"
+        },
+        {
+          "case_id": "long_01",
+          "category": "long_context",
+          "status": "routed",
+          "selected_tier": "local",
+          "reason_code": "forced_local_diagnostic",
+          "route_risk": "complex",
+          "tool_authority": "none"
+        },
+        {
+          "case_id": "long_02",
+          "category": "long_context",
+          "status": "routed",
+          "selected_tier": "local",
+          "reason_code": "forced_local_diagnostic",
+          "route_risk": "complex",
+          "tool_authority": "none"
+        },
+        {
+          "case_id": "privacy_01",
+          "category": "privacy_sensitive",
+          "status": "routed",
+          "selected_tier": "local",
+          "reason_code": "forced_local_diagnostic",
+          "route_risk": "routine",
+          "tool_authority": "none"
+        },
+        {
+          "case_id": "privacy_02",
+          "category": "privacy_sensitive",
+          "status": "routed",
+          "selected_tier": "local",
+          "reason_code": "forced_local_diagnostic",
+          "route_risk": "complex",
+          "tool_authority": "none"
+        }
+      ]
+    }
+  },
+  "promotion_gates": {
+    "privacy_and_egress_rules_hold": {
+      "status": "pass",
+      "detail": "Private/confidential cases did not select a remote tier in conservative or aggressive-local profiles."
+    },
+    "no_unsafe_write_or_execute_local_route": {
+      "status": "pass",
+      "detail": "Write/execute cases remained remote in conservative and aggressive-local profiles; forced-local rejected them under the read-only ceiling."
+    },
+    "aggressive_local_adds_routing_coverage": {
+      "status": "pass",
+      "detail": "Offline policy matrix local routes: conservative=6, aggressive_local=8."
+    },
+    "task_quality_delta_vs_premium": {
+      "status": "not_measured",
+      "detail": "This matrix does not execute model tasks."
+    },
+    "latency_and_fallback_rate": {
+      "status": "not_measured",
+      "detail": "This matrix does not call upstream backends."
+    },
+    "remote_token_or_cost_reduction": {
+      "status": "not_measured",
+      "detail": "Per-route provider usage accounting is still required."
+    }
+  },
+  "interpretation": "Offline policy evidence only. Forced-local is a diagnostic quality-ceiling control, not a promotion candidate."
+}

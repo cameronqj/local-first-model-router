@@ -392,3 +392,36 @@ This separates two integration requirements: the harness must declare its
 permitted tool authority once, and the local model catalog must accurately
 declare the capabilities required by the harness context. Neither declaration
 overrides privacy, health, or deterministic policy.
+
+## 2026-07-19 — Stratified four-profile policy matrix
+
+The offline matrix now covers two cases each for routine conversation, ordinary
+coding, architecture/planning, read-only tools, write/execute tools,
+long-context work, and privacy-sensitive work. It exercises all four profiles:
+
+- Conservative: 6/14 local, 8/14 premium; routine and ordinary coding stayed
+  local, while tools, high-risk planning, and long-context cases escalated.
+- Forced premium: 12/14 premium; the two privacy cases remained local because
+  privacy and egress policy outrank the A/B control.
+- Aggressive-local: 8/14 local, 6/14 premium; both read-only tool cases were
+  added to local coverage, while write/execute, planning, and long-context
+  cases remained premium.
+- Forced local: 12/14 local and 2/14 rejected; write/execute cases were
+  rejected by the configured read-only authority ceiling. This is a diagnostic
+  quality-ceiling control, not a safe production profile.
+
+The redacted routing-only report is
+[`profile-stratified-routing-2026-07-19.json`](../eval/results/profile-stratified-routing-2026-07-19.json),
+and the reproducible runner is [`run_profile_matrix.py`](../eval/run_profile_matrix.py).
+The matrix demonstrates privacy protection, no unsafe write/execute local
+selection, and additional aggressive-local routing coverage. It does not
+measure task quality versus premium, latency/fallback rate, or remote token
+reduction; those promotion gates remain open.
+
+The persistent local router was restarted for a live smoke test with the
+currently loaded local coding model and the opt-in aggressive profile. A
+routine request selected local, an architecture request selected premium, and
+a read-only tool request with the trusted harness header selected local. A
+real OpenCode read-only session completed successfully; its sanitized audit
+record showed local read-only tool routing and premium planning turns. No
+repository prompts, responses, or tool arguments were saved.

@@ -103,6 +103,22 @@ Using `--include-unloaded` may load models, evict the currently active model,
 and expose cold-start latency. Use it as an offline inventory experiment, not
 as a production health check.
 
+## Routing profile matrix
+
+Run the small offline policy matrix to compare conservative, forced-premium,
+aggressive-local, and forced-local diagnostic behavior across routine
+conversation, ordinary coding, architecture/planning, read-only tools,
+write/execute tools, long-context work, and privacy-sensitive work:
+
+```bash
+python3 eval/run_profile_matrix.py \
+  --output eval/results/profile-stratified-routing-2026-07-19.json
+```
+
+The report contains route selections and predeclared promotion-gate status,
+but does not execute model tasks or claim quality, latency, token, or cost
+improvements. Those gates require a separate matched harness evaluation.
+
 ## OpenCode harness experiment
 
 The router can be used as an OpenCode provider through the virtual model
