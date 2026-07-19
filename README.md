@@ -93,6 +93,15 @@ configuration is also supported with `THIRD_PARTY_INFERENCE_BASE_URL_1`,
 by default. The local classifier endpoint must be a direct local model server;
 it is not the router URL.
 
+Routing profiles are configured under `policy` and default to
+`"profile": "conservative"`. The opt-in `aggressive_local` profile may keep
+measured-capability coding and explicitly authorized read-only tool requests
+local. Set `max_local_tool_authority` to `read_only` to permit that experiment;
+it does not authorize write or execute tools. `forced_premium` is an A/B
+control, and `forced_local` is a diagnostic quality-ceiling mode that rejects
+unauthorized tool requests. Tool-call capability and tool authority are always
+separate decisions.
+
 See [.env.example](.env.example) for the provider-neutral variable names.
 
 `serve` is a long-running process for coding harnesses. At startup it discovers

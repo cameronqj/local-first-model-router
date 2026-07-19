@@ -8,6 +8,16 @@ from typing import Literal, Optional
 from .backends import BackendTier
 from .classifier import RoutingDecision
 
+RoutingProfile = Literal["conservative", "aggressive_local", "forced_premium", "forced_local"]
+ToolAuthority = Literal["none", "read_only", "write", "execute"]
+
+_TOOL_AUTHORITY_RANK: dict[str, int] = {
+    "none": 0,
+    "read_only": 1,
+    "write": 2,
+    "execute": 3,
+}
+
 
 @dataclass(frozen=True)
 class RouterPolicy:
@@ -16,6 +26,8 @@ class RouterPolicy:
     allow_remote: bool = False
     allow_private_remote: bool = False
     confidence_threshold: float = 0.75
+    profile: RoutingProfile = "conservative"
+    max_local_tool_authority: ToolAuthority = "none"
     fallback_tiers: dict[BackendTier, tuple[BackendTier, ...]] = field(
         default_factory=lambda: {
             "local": ("cheap_remote",),
@@ -24,6 +36,12 @@ class RouterPolicy:
         }
     )
     allow_premium_downgrade: bool = False
+
+    def __post_init__(self) -> None:
+        if self.profile not in {"conservative", "aggressive_local", "forced_premium", "forced_local"}:
+            raise ValueError(f"unknown routing profile: {self.profile}")
+        if self.max_local_tool_authority not in _TOOL_AUTHORITY_RANK:
+            raise ValueError(f"unknown local tool authority: {self.max_local_tool_authority}")
 
     def remote_allowed(self, sensitivity: str) -> bool:
         if not self.allow_remote:
@@ -34,6 +52,13 @@ class RouterPolicy:
         if tier == "local":
             return True
         return self.remote_allowed(sensitivity)
+
+    def local_tool_authority_allowed(self, requested: str) -> bool:
+        """Capability does not grant authority; the request must be explicitly permitted."""
+
+        if requested not in _TOOL_AUTHORITY_RANK or requested == "none":
+            return False
+        return _TOOL_AUTHORITY_RANK[requested] <= _TOOL_AUTHORITY_RANK[self.max_local_tool_authority]
 
 
 def required_capabilities_known(decision: RoutingDecision, capabilities: set[str]) -> bool:

@@ -100,6 +100,9 @@ class RouterService:
         router_options = body.get("router") if isinstance(body.get("router"), dict) else {}
         requested_provider = body.get("provider") if isinstance(body.get("provider"), str) else router_options.get("provider")
         required_capabilities = list(router_options.get("required_capabilities", []))
+        tool_authority = router_options.get("tool_authority", "none")
+        if not isinstance(tool_authority, str):
+            tool_authority = "none"
         if endpoint_capability == "responses":
             required_capabilities.append("responses")
         if body.get("tools"):
@@ -114,6 +117,7 @@ class RouterService:
             requested_provider=requested_provider,
             explicit_sensitivity=router_options.get("sensitivity"),
             required_capabilities=required_capabilities,
+            tool_authority=tool_authority,
         )
         forwarded = deepcopy(body)
         forwarded["model"] = plan.selected_model

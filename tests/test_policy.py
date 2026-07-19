@@ -33,3 +33,9 @@ def test_system_instructions_do_not_trigger_egress_sensitivity():
 
 def test_private_filesystem_path_does_not_trigger_private_egress_policy():
     assert infer_sensitivity([{"role": "tool", "content": "<path>/private/tmp/fixture</path>"}]) == "public"
+
+
+def test_tool_capability_does_not_grant_local_tool_authority():
+    assert not RouterPolicy().local_tool_authority_allowed("read_only")
+    assert RouterPolicy(max_local_tool_authority="read_only").local_tool_authority_allowed("read_only")
+    assert not RouterPolicy(max_local_tool_authority="read_only").local_tool_authority_allowed("write")

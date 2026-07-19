@@ -88,6 +88,22 @@ def test_configured_capabilities_are_declared_not_measured(tmp_path, monkeypatch
     assert capability.measured is None
 
 
+def test_policy_profile_and_tool_authority_are_configurable(tmp_path, monkeypatch):
+    path = tmp_path / "router.json"
+    path.write_text(json.dumps({
+        "local": {"base_url": "http://local/v1", "model": "local"},
+        "policy": {"profile": "aggressive_local", "max_local_tool_authority": "read_only"},
+    }))
+
+    def fake_discover(base_url, *, client, timeout_seconds):
+        return [ModelRecord(id="local", source="test", status="loaded")]
+
+    monkeypatch.setattr(config_module, "discover_llama_models", fake_discover)
+    service = config_module.build_service(str(path))
+    assert service.router.policy.profile == "aggressive_local"
+    assert service.router.policy.max_local_tool_authority == "read_only"
+
+
 def test_default_classifier_is_embedding_when_kind_is_omitted(tmp_path, monkeypatch):
     path = tmp_path / "router.json"
     path.write_text(json.dumps({"local": {"base_url": "http://local/v1", "model": "local"}}))

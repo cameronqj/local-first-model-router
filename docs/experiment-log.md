@@ -326,3 +326,18 @@ all-premium comparison of remote input/output tokens.
 
 The proposed next step is tracked in [Issue #2](https://github.com/cameronqj/local-first-model-router/issues/2)
 and governed by [ADR 0011](adr/0011-aggressive-local-policy-profile-and-tool-authority.md).
+
+## 2026-07-19 — Aggressive-local profile smoke test
+
+An isolated runtime using the alternate local coding-model profile was tested
+without changing the conservative server. A routine request selected local via
+`fast_path`. A request requiring a tool call selected local only when the
+request explicitly supplied `router.tool_authority=read_only`, producing the
+`aggressive_local_read_only_tool` reason code. The identical tool request with
+no authority declaration fell back to the premium tier. All three responses
+returned HTTP 200.
+
+This confirms the first implementation boundary: measured tool-call capability
+does not itself grant local tool authority. Write and execute authority remains
+blocked by the configured `max_local_tool_authority` unless a separate,
+explicitly approved policy permits it.

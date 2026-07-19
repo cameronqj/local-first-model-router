@@ -223,7 +223,10 @@ class Router:
             raise self._no_safe_backend("explicit provider is unavailable or not permitted by policy", decision)
 
         tier = decision.recommended_tier
-        tiers = (tier, *self.policy.fallback_tiers.get(tier, ()))
+        if self.policy.profile == "forced_local":
+            tiers = ("local",)
+        else:
+            tiers = (tier, *self.policy.fallback_tiers.get(tier, ()))
         if tier == "premium_remote" and not self.policy.allow_premium_downgrade:
             tiers = (tier,)
         for index, candidate_tier in enumerate(tiers):
@@ -242,6 +245,7 @@ class Router:
         requested_provider: Optional[str] = None,
         explicit_sensitivity: Optional[str] = None,
         required_capabilities: Optional[Sequence[str]] = None,
+        tool_authority: str = "none",
     ) -> RoutePlan:
         trace_id = new_trace_id()
         deterministic_requirements = sorted(set(deterministic_capabilities(messages)) | set(required_capabilities or ()))
@@ -295,7 +299,32 @@ class Router:
             if decision.recommended_tier != "local":
                 decision = decision.model_copy(update={"recommended_tier": "local"})
 
+        if self.policy.profile == "forced_local":
+            if "tool_call" in decision.required_capabilities and not self.policy.local_tool_authority_allowed(tool_authority):
+                decision = decision.model_copy(update={"recommended_tier": "premium_remote"})
+                reason = "local_tool_authority_required"
+            else:
+                decision = decision.model_copy(update={"recommended_tier": "local"})
+                reason = "forced_local_diagnostic"
+        elif self.policy.profile == "forced_premium" and decision.sensitivity == "public":
+            decision = decision.model_copy(update={"recommended_tier": "premium_remote"})
+            reason = "forced_premium_control"
+        elif (
+            self.policy.profile == "aggressive_local"
+            and decision.recommended_tier == "cheap_remote"
+            and "tool_call" in decision.required_capabilities
+            and self.policy.local_tool_authority_allowed(tool_authority)
+        ):
+            decision = decision.model_copy(update={"recommended_tier": "local"})
+            reason = "aggressive_local_read_only_tool"
+
         try:
+            if (
+                self.policy.profile == "forced_local"
+                and "tool_call" in decision.required_capabilities
+                and not self.policy.local_tool_authority_allowed(tool_authority)
+            ):
+                raise self._no_safe_backend("forced-local diagnostic requires explicit local tool authority", decision)
             backend, model_id, fallback_used, reason = self._select(
                 decision,
                 requested_model=requested_model,

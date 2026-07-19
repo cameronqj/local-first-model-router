@@ -208,3 +208,29 @@ def test_no_safe_backend_exposes_sanitized_rejection_details(local_backend):
     assert detail["sensitivity"] == "public"
     assert detail["trace_id"].startswith("route-")
     assert "private/tmp" not in response.text
+
+
+def test_api_passes_explicit_read_only_tool_authority_to_aggressive_policy(local_backend):
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"id": "tool", "choices": [{"message": {"tool_calls": [{"id": "1"}]}}]})
+
+    local_backend.client = httpx.Client(transport=httpx.MockTransport(handler))
+    router = Router(
+        backends=[local_backend],
+        classifier=FakeClassifier(RoutingDecision(
+            intent="tool_use", complexity="medium", required_capabilities=["tool_call"], sensitivity="public",
+            confidence=0.9, recommended_tier="cheap_remote", rationale_summary="tool use",
+        )),
+        policy=RouterPolicy(profile="aggressive_local", max_local_tool_authority="read_only"),
+    )
+    response = TestClient(create_app(RouterService(router=router))).post(
+        "/v1/chat/completions",
+        json={
+            "model": "local-first-router",
+            "messages": [{"role": "user", "content": "inspect this"}],
+            "tools": [{"type": "function", "function": {"name": "read_file"}}],
+            "router": {"tool_authority": "read_only"},
+        },
+    )
+    assert response.status_code == 200
+    assert response.headers["x-local-first-route-reason"] == "aggressive_local_read_only_tool"

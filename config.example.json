@@ -63,7 +63,9 @@
   ],
   "policy": {
     "allow_remote": false,
-    "allow_private_remote": false
+    "allow_private_remote": false,
+    "profile": "conservative",
+    "max_local_tool_authority": "none"
   },
   "logging": {
     "level": "INFO",

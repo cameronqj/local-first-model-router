@@ -36,6 +36,71 @@ def test_tool_request_is_not_misclassified_as_local_coding():
     assert decision.recommended_tier == "cheap_remote"
 
 
+def test_aggressive_local_requires_explicit_read_only_tool_authority(local_backend, remote_backend):
+    policy = RouterPolicy(
+        allow_remote=True,
+        profile="aggressive_local",
+        max_local_tool_authority="read_only",
+        fallback_tiers={"local": ("premium_remote",), "cheap_remote": ("premium_remote",), "premium_remote": ()},
+    )
+    router = Router(backends=[local_backend, remote_backend], classifier=FakeClassifier(decision()), policy=policy)
+    denied = router.route([{"role": "user", "content": "Call a function to inspect the repository."}])
+    assert denied.selected_tier == "premium_remote"
+    allowed = router.route(
+        [{"role": "user", "content": "Call a function to inspect the repository."}],
+        tool_authority="read_only",
+    )
+    assert allowed.selected_tier == "local"
+    assert allowed.reason_code == "aggressive_local_read_only_tool"
+
+
+def test_aggressive_local_does_not_grant_write_tool_authority(local_backend, remote_backend):
+    policy = RouterPolicy(
+        allow_remote=True,
+        profile="aggressive_local",
+        max_local_tool_authority="read_only",
+        fallback_tiers={"local": ("premium_remote",), "cheap_remote": ("premium_remote",), "premium_remote": ()},
+    )
+    router = Router(backends=[local_backend, remote_backend], classifier=FakeClassifier(decision()), policy=policy)
+    plan = router.route(
+        [{"role": "user", "content": "Call a function to write the file."}],
+        tool_authority="write",
+    )
+    assert plan.selected_tier == "premium_remote"
+
+
+def test_forced_premium_control_selects_premium_for_public_routine(local_backend, remote_backend):
+    router = Router(
+        backends=[local_backend, remote_backend],
+        classifier=FakeClassifier(decision()),
+        policy=RouterPolicy(allow_remote=True, profile="forced_premium"),
+    )
+    plan = router.route([{"role": "user", "content": "What is 2 + 2?"}])
+    assert plan.selected_tier == "premium_remote"
+    assert plan.reason_code == "forced_premium_control"
+
+
+def test_forced_local_is_diagnostic_and_does_not_bypass_tool_authority(local_backend, remote_backend):
+    router = Router(
+        backends=[local_backend, remote_backend],
+        classifier=FakeClassifier(decision(intent="planning", recommended_tier="premium_remote")),
+        policy=RouterPolicy(allow_remote=True, profile="forced_local"),
+    )
+    plan = router.route([{"role": "user", "content": "Plan a migration roadmap."}])
+    assert plan.selected_tier == "local"
+    assert plan.reason_code == "forced_local_diagnostic"
+
+    try:
+        router.route(
+            [{"role": "user", "content": "Call a function to execute a command."}],
+            tool_authority="none",
+        )
+    except NoSafeBackendError as exc:
+        assert "tool authority" in str(exc)
+    else:
+        raise AssertionError("forced-local diagnostics must not grant tool authority")
+
+
 def test_high_risk_coding_request_is_left_for_advisory_escalation():
     assert fast_path([{"role": "user", "content": "Refactor a production API client."}]) is None
 
