@@ -75,13 +75,13 @@ To serve persistently in front of a local llama.cpp-compatible server:
 local-first-model-router serve --config config.example.json
 ```
 
-The example configuration expects the local response model at
-`http://127.0.0.1:8080/v1` and EmbeddingGemma at `:8803` for
-ambiguous-request classification. The small Qwen3-0.6B endpoint at
-`127.0.0.1:8080` is a classifier endpoint, not the response backend. If the
-embedding endpoint is unavailable, ambiguous requests fail safe rather than
-being silently downgraded. Qwen remains available as an experimental
-generative classifier by setting
+The example configuration expects a local response model at
+`http://localhost:8080/v1` and EmbeddingGemma at `:8803` for
+ambiguous-request classification. Configure the actual local model ID and
+endpoint for your machine; the classifier endpoint is separate from the
+response backend. If the embedding endpoint is unavailable, ambiguous requests
+fail safe rather than being silently downgraded. Qwen remains available as an
+experimental generative classifier by setting
 `classifier.kind` to `generative`.
 
 The config file is provider-neutral and contains no secrets. Point

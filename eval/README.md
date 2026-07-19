@@ -77,8 +77,8 @@ server. By default, only models reported as `loaded` or `sleeping` by
 
 ```bash
 python3 eval/run_model_eval.py \
-  --base-url http://127.0.0.1:8080/v1 \
-  --model gemma4-12b \
+  --base-url http://localhost:8080/v1 \
+  --model MODEL_ID \
   --probe-responses \
   --output /tmp/gemma4-eval.json \
   --config-output /tmp/gemma4-config-fragment.json

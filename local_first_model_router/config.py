@@ -60,7 +60,7 @@ class RouterFileConfig(BaseModel):
 
     local: EndpointConfig = Field(
         default_factory=lambda: EndpointConfig(
-            base_url="http://127.0.0.1:8080/v1", model="gemma4-12b"
+            base_url="http://localhost:8080/v1", model="local-model"
         )
     )
     classifier: Optional[ClassifierConfig] = None
@@ -77,8 +77,8 @@ def _env(name: str, default: Optional[str] = None) -> Optional[str]:
 
 
 def _environment_config() -> dict[str, Any]:
-    local_base = _env("LOCAL_BASE_URL", "http://127.0.0.1:8080/v1")
-    local_model = _env("LOCAL_MODEL", "gemma4-12b")
+    local_base = _env("LOCAL_BASE_URL", "http://localhost:8080/v1")
+    local_model = _env("LOCAL_MODEL", "local-model")
     classifier_base = _env("CLASSIFIER_BASE_URL", "http://127.0.0.1:8803/v1")
     classifier_model = _env("CLASSIFIER_MODEL", "embeddinggemma-300m-qat-Q8_0.gguf")
     classifier_kind = _env("CLASSIFIER_KIND", "embedding")

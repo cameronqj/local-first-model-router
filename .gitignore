@@ -12,3 +12,7 @@ dist/
 router-audit*.jsonl
 coverage.xml
 .coverage
+
+# Machine-specific model inventory reports may contain private endpoints and metadata.
+eval/results/local-model-inventory-*.json
+eval/results/*-lightweight.json

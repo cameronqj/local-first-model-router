@@ -290,29 +290,15 @@ all-premium paired baseline has not been run. The redacted artifacts are
 
 ## 2026-07-19 — Lightweight local model capability evaluation
 
-The standalone `eval/run_model_eval.py` script was run against the host's
-standard `http://127.0.0.1:8080/v1` inventory, explicitly targeting the
-currently loaded `gemma4-12b`. The inventory contained one loaded model and
-eleven unloaded models, including `gemma4-12b-vision`.
+The standalone `eval/run_model_eval.py` script was run against a private local
+model inventory. The full inventory variant contacted twelve models
+sequentially and measured text, native tool-call, structured-output, and
+Responses API contracts. Eleven passed those small contract probes; one model
+returned HTTP 500 for all four. Cold-load latency varied substantially across
+models.
 
-The loaded Gemma model passed ordinary text, native tool-call, structured JSON,
-and Responses API probes. The final rerun measured approximately 154 ms, 273
-ms, 193 ms, and 176 ms respectively. Vision was skipped because no image
-fixture was supplied; long-context measurement was also skipped.
-
-The result and generated local config fragment are saved in
-[`gemma4-12b-lightweight.json`](../eval/results/gemma4-12b-lightweight.json).
-The example local configuration now declares only the capabilities measured by
-this smoke test. This is a capability profile, not a model-quality ranking.
-
-The full-inventory variant was then run with `--include-unloaded` and
-`--probe-responses`. All twelve advertised models were contacted sequentially;
-eleven passed the four small API-contract probes. `nemotron3-nano-q3` returned
-HTTP 500 for text, tool-call, structured-output, and Responses probes. Cold
-loads dominated first-request latency for several larger models, reaching
-approximately 79 seconds for `gemma4-31b`. The compact redacted summary is
-[`local-model-inventory-2026-07-19.json`](../eval/results/local-model-inventory-2026-07-19.json).
-
-This is useful for building an initial local configuration, but it does not
-select a best model: the probes establish API behavior and observed latency,
-not coding quality, multimodal quality, or safe routing authority.
+The raw inventory and machine-specific capability reports are intentionally
+not tracked. They are ignored by Git under `eval/results/` and remain suitable
+for local configuration experiments. Vision and long-context probes require
+explicit fixtures/settings. These probes establish API behavior and observed
+latency, not coding quality, multimodal quality, or safe routing authority.
