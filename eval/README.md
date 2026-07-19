@@ -99,6 +99,9 @@ python3 eval/run_model_eval.py \
 
 This script measures transport and capability contracts; it does not rank
 model intelligence or infer vision support from model names or metadata alone.
+Using `--include-unloaded` may load models, evict the currently active model,
+and expose cold-start latency. Use it as an offline inventory experiment, not
+as a production health check.
 
 ## OpenCode harness experiment
 

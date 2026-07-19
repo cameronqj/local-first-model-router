@@ -304,3 +304,15 @@ The result and generated local config fragment are saved in
 [`gemma4-12b-lightweight.json`](../eval/results/gemma4-12b-lightweight.json).
 The example local configuration now declares only the capabilities measured by
 this smoke test. This is a capability profile, not a model-quality ranking.
+
+The full-inventory variant was then run with `--include-unloaded` and
+`--probe-responses`. All twelve advertised models were contacted sequentially;
+eleven passed the four small API-contract probes. `nemotron3-nano-q3` returned
+HTTP 500 for text, tool-call, structured-output, and Responses probes. Cold
+loads dominated first-request latency for several larger models, reaching
+approximately 79 seconds for `gemma4-31b`. The compact redacted summary is
+[`local-model-inventory-2026-07-19.json`](../eval/results/local-model-inventory-2026-07-19.json).
+
+This is useful for building an initial local configuration, but it does not
+select a best model: the probes establish API behavior and observed latency,
+not coding quality, multimodal quality, or safe routing authority.
