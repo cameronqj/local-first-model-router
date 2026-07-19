@@ -36,6 +36,15 @@ execute tools require explicit approval and policy permission even when the
 selected local model has measured tool-call support. The router must not grant
 authority merely because a model declares or demonstrates capability.
 
+Because OpenAI-compatible clients do not standardize a tool-authority field,
+the router also supports an opt-in `X-Local-First-Tool-Authority` request
+header. It is honored only when `trust_tool_authority_header` is enabled and
+only up to `max_local_tool_authority`. This gives a coding harness a one-time
+provider configuration rather than requiring a router-specific body extension
+on every request. The header is a trusted-ingress assertion, not an
+authentication mechanism; deployments must keep the router behind an
+appropriate local or authenticated boundary.
+
 Define four evaluation modes:
 
 1. **Conservative:** current production-safe default.

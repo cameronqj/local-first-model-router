@@ -349,6 +349,7 @@ class Router:
                 selected_model=model_id,
                 reason_code=reason,
                 fallback_used=fallback_used,
+                tool_authority=tool_authority,
             )
         )
         return RoutePlan(

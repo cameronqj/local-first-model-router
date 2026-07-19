@@ -26,7 +26,9 @@ local-first-model-router
 ## Responsibilities
 
 - `api.py` owns the small FastAPI surface and preserves OpenAI Chat Completions
-  and Responses request/response bodies while adding safe route headers. The configurable virtual routing
+  and Responses request/response bodies while adding safe route headers. It
+  also supports an explicitly enabled client tool-authority header for
+  harnesses that cannot add router-specific request fields. The configurable virtual routing
   model alias lets clients such as OpenCode provide a model ID without
   bypassing normal routing; real backend IDs remain explicit overrides.
 - `config.py` owns provider-neutral JSON/environment configuration, indexed
@@ -46,6 +48,8 @@ local-first-model-router
 - `probes.py` and `metrics.py` own measured performance evidence. They do not
   mark a model capable or successful by implication.
 - `audit.py` owns sanitized trace records. Request content is not stored.
+  Route records include the effective tool-authority level, but not tool
+  schemas, arguments, prompts, or responses.
 
 ## Policy precedence
 
@@ -60,6 +64,9 @@ local-first-model-router
 
 The implementation returns an error instead of silently violating a higher
 precedence rule. A model with unknown required capability is not eligible.
+Client-declared tool authority is accepted only when the policy explicitly
+trusts the header, and it can never exceed the configured local authority
+ceiling. This is an integration assertion, not model capability evidence.
 
 ## Model discovery semantics
 

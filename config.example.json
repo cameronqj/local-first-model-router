@@ -65,7 +65,8 @@
     "allow_remote": false,
     "allow_private_remote": false,
     "profile": "conservative",
-    "max_local_tool_authority": "none"
+    "max_local_tool_authority": "none",
+    "trust_tool_authority_header": false
   },
   "logging": {
     "level": "INFO",

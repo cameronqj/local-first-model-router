@@ -102,6 +102,16 @@ control, and `forced_local` is a diagnostic quality-ceiling mode that rejects
 unauthorized tool requests. Tool-call capability and tool authority are always
 separate decisions.
 
+OpenAI-compatible clients usually do not have a standard field for tool
+authority. For a trusted local harness, enable
+`policy.trust_tool_authority_header` and configure the client once to send
+`X-Local-First-Tool-Authority: read_only` (or a stronger explicitly permitted
+value). The header is bounded by `max_local_tool_authority`; it does not grant
+authority by itself, and it is disabled by default. OpenCode provider options
+can carry this header, so individual requests do not need a custom
+`router.tool_authority` body field. Keep the router bound to a trusted network
+boundary when using this opt-in.
+
 See [.env.example](.env.example) for the provider-neutral variable names.
 
 `serve` is a long-running process for coding harnesses. At startup it discovers

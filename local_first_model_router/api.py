@@ -13,6 +13,9 @@ from .catalog import ModelCatalog
 from .errors import NoSafeBackendError, ProviderError, RoutingError
 from .routing import Router
 
+_TOOL_AUTHORITIES = {"none", "read_only", "write", "execute"}
+_TOOL_AUTHORITY_HEADER = "x-local-first-tool-authority"
+
 
 class RouterService:
     def __init__(
@@ -91,7 +94,14 @@ class RouterService:
             messages.append({"role": "user", "content": body["instructions"]})
         return messages
 
-    def _route(self, body: dict[str, Any], messages: list[dict[str, Any]], *, endpoint_capability: str) -> tuple[Any, str, str]:
+    def _route(
+        self,
+        body: dict[str, Any],
+        messages: list[dict[str, Any]],
+        *,
+        endpoint_capability: str,
+        tool_authority_header: Optional[str] = None,
+    ) -> tuple[Any, str, str]:
         if not isinstance(messages, list) or not messages:
             raise RoutingError("messages must be a non-empty list")
         requested_model = body.get("model") if isinstance(body.get("model"), str) else None
@@ -100,8 +110,12 @@ class RouterService:
         router_options = body.get("router") if isinstance(body.get("router"), dict) else {}
         requested_provider = body.get("provider") if isinstance(body.get("provider"), str) else router_options.get("provider")
         required_capabilities = list(router_options.get("required_capabilities", []))
-        tool_authority = router_options.get("tool_authority", "none")
-        if not isinstance(tool_authority, str):
+        body_tool_authority = router_options.get("tool_authority")
+        if isinstance(body_tool_authority, str) and body_tool_authority in _TOOL_AUTHORITIES:
+            tool_authority = body_tool_authority
+        elif self.router.policy.trust_tool_authority_header and tool_authority_header in _TOOL_AUTHORITIES:
+            tool_authority = tool_authority_header
+        else:
             tool_authority = "none"
         if endpoint_capability == "responses":
             required_capabilities.append("responses")
@@ -131,11 +145,21 @@ class RouterService:
             response = backend.stream(forwarded) if forwarded.get("stream") is True else backend.complete(forwarded)
         return response, plan.trace_id, plan.reason_code
 
-    def complete(self, body: dict[str, Any]) -> tuple[Any, str, str]:
-        return self._route(body, body.get("messages"), endpoint_capability="chat_completions")
+    def complete(self, body: dict[str, Any], *, tool_authority_header: Optional[str] = None) -> tuple[Any, str, str]:
+        return self._route(
+            body,
+            body.get("messages"),
+            endpoint_capability="chat_completions",
+            tool_authority_header=tool_authority_header,
+        )
 
-    def responses(self, body: dict[str, Any]) -> tuple[Any, str, str]:
-        return self._route(body, self._responses_messages(body), endpoint_capability="responses")
+    def responses(self, body: dict[str, Any], *, tool_authority_header: Optional[str] = None) -> tuple[Any, str, str]:
+        return self._route(
+            body,
+            self._responses_messages(body),
+            endpoint_capability="responses",
+            tool_authority_header=tool_authority_header,
+        )
 
 
 def create_app(service: RouterService) -> FastAPI:
@@ -157,7 +181,10 @@ def create_app(service: RouterService) -> FastAPI:
     async def chat_completions(request: Request) -> JSONResponse:
         try:
             body = await request.json()
-            response, trace_id, reason = service.complete(body)
+            response, trace_id, reason = service.complete(
+                body,
+                tool_authority_header=request.headers.get(_TOOL_AUTHORITY_HEADER),
+            )
             if body.get("stream") is True:
                 return StreamingResponse(
                     response,
@@ -189,7 +216,10 @@ def create_app(service: RouterService) -> FastAPI:
     async def responses(request: Request) -> JSONResponse:
         try:
             body = await request.json()
-            response, trace_id, reason = service.responses(body)
+            response, trace_id, reason = service.responses(
+                body,
+                tool_authority_header=request.headers.get(_TOOL_AUTHORITY_HEADER),
+            )
             if body.get("stream") is True:
                 return StreamingResponse(
                     response,

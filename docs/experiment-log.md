@@ -370,3 +370,25 @@ caused by routing. The redacted comparison is
 This A/B/C result supports keeping conservative routing as the default and
 keeping aggressive-local opt-in. The next meaningful aggressive experiment is
 an authority-aware harness run plus per-route usage accounting.
+
+## 2026-07-19 — OpenCode tool-authority integration workaround
+
+OpenCode does not emit the router-specific body extension
+`router.tool_authority`. The router now supports the generic
+`X-Local-First-Tool-Authority` provider header when
+`policy.trust_tool_authority_header` is explicitly enabled. A temporary
+OpenCode provider configuration sent `read_only` through `options.headers`,
+and the sanitized route audit confirmed `tool_authority=read_only` without
+recording prompts or tool arguments.
+
+The first live probe still escalated because the temporary local model config
+did not declare `long_context`; the router correctly treated that required
+capability as unavailable. After declaring the measured context capability,
+the same read-only inspection completed with a local `fast_path` route, while
+the planning turns remained premium. The temporary server and configuration
+were stopped and discarded after the probe.
+
+This separates two integration requirements: the harness must declare its
+permitted tool authority once, and the local model catalog must accurately
+declare the capabilities required by the harness context. Neither declaration
+overrides privacy, health, or deterministic policy.

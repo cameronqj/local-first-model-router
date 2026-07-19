@@ -42,6 +42,7 @@ class RouteAudit(BaseModel):
     selected_model: str
     reason_code: str
     fallback_used: bool
+    tool_authority: str = "none"
 
 
 class RouteRejection(BaseModel):

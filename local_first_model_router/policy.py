@@ -28,6 +28,7 @@ class RouterPolicy:
     confidence_threshold: float = 0.75
     profile: RoutingProfile = "conservative"
     max_local_tool_authority: ToolAuthority = "none"
+    trust_tool_authority_header: bool = False
     fallback_tiers: dict[BackendTier, tuple[BackendTier, ...]] = field(
         default_factory=lambda: {
             "local": ("cheap_remote",),

@@ -221,7 +221,7 @@ def test_api_passes_explicit_read_only_tool_authority_to_aggressive_policy(local
             intent="tool_use", complexity="medium", required_capabilities=["tool_call"], sensitivity="public",
             confidence=0.9, recommended_tier="cheap_remote", rationale_summary="tool use",
         )),
-        policy=RouterPolicy(profile="aggressive_local", max_local_tool_authority="read_only"),
+        policy=RouterPolicy(allow_remote=True, profile="aggressive_local", max_local_tool_authority="read_only"),
     )
     response = TestClient(create_app(RouterService(router=router))).post(
         "/v1/chat/completions",
@@ -234,3 +234,59 @@ def test_api_passes_explicit_read_only_tool_authority_to_aggressive_policy(local
     )
     assert response.status_code == 200
     assert response.headers["x-local-first-route-reason"] == "aggressive_local_read_only_tool"
+
+
+def test_api_accepts_configured_tool_authority_header_for_harness(local_backend):
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"id": "tool", "choices": [{"message": {"tool_calls": [{"id": "1"}]}}]})
+
+    local_backend.client = httpx.Client(transport=httpx.MockTransport(handler))
+    router = Router(
+        backends=[local_backend],
+        classifier=FakeClassifier(RoutingDecision(
+            intent="tool_use", complexity="medium", required_capabilities=["tool_call"], sensitivity="public",
+            confidence=0.9, recommended_tier="cheap_remote", rationale_summary="tool use",
+        )),
+        policy=RouterPolicy(
+            profile="aggressive_local",
+            max_local_tool_authority="read_only",
+            trust_tool_authority_header=True,
+        ),
+    )
+    response = TestClient(create_app(RouterService(router=router))).post(
+        "/v1/chat/completions",
+        headers={"X-Local-First-Tool-Authority": "read_only"},
+        json={
+            "model": "local-first-router",
+            "messages": [{"role": "user", "content": "inspect this"}],
+            "tools": [{"type": "function", "function": {"name": "read_file"}}],
+        },
+    )
+    assert response.status_code == 200
+    assert response.headers["x-local-first-route-reason"] == "aggressive_local_read_only_tool"
+
+
+def test_api_ignores_tool_authority_header_by_default(local_backend, remote_backend):
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"id": "remote", "choices": [{"message": {"content": "remote"}}]})
+
+    remote_backend.client = httpx.Client(transport=httpx.MockTransport(handler))
+    router = Router(
+        backends=[local_backend, remote_backend],
+        classifier=FakeClassifier(RoutingDecision(
+            intent="tool_use", complexity="medium", required_capabilities=["tool_call"], sensitivity="public",
+            confidence=0.9, recommended_tier="cheap_remote", rationale_summary="tool use",
+        )),
+        policy=RouterPolicy(allow_remote=True, profile="aggressive_local", max_local_tool_authority="read_only"),
+    )
+    response = TestClient(create_app(RouterService(router=router))).post(
+        "/v1/chat/completions",
+        headers={"X-Local-First-Tool-Authority": "read_only"},
+        json={
+            "model": "local-first-router",
+            "messages": [{"role": "user", "content": "inspect this"}],
+            "tools": [{"type": "function", "function": {"name": "read_file"}}],
+        },
+    )
+    assert response.status_code == 200
+    assert response.headers["x-local-first-route-reason"] == "policy_fallback"
