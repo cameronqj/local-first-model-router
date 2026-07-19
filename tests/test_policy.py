@@ -25,3 +25,7 @@ def test_unknown_capability_is_not_treated_as_supported():
 def test_sensitive_markers_are_conservative():
     assert infer_sensitivity([{"role": "user", "content": "use this API key"}]) == "confidential"
     assert infer_sensitivity([{"role": "user", "content": "internal report"}]) == "private"
+
+
+def test_system_instructions_do_not_trigger_egress_sensitivity():
+    assert infer_sensitivity([{"role": "system", "content": "Never expose private secrets."}]) == "public"

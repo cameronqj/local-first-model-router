@@ -6,7 +6,7 @@ from copy import deepcopy
 from typing import Any, Optional
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 
 from .backends import backend_status
 from .catalog import ModelCatalog
@@ -15,28 +15,40 @@ from .routing import Router
 
 
 class RouterService:
-    def __init__(self, *, router: Router, catalog: Optional[ModelCatalog] = None) -> None:
+    def __init__(
+        self,
+        *,
+        router: Router,
+        catalog: Optional[ModelCatalog] = None,
+        routing_model_alias: str = "local-first-router",
+    ) -> None:
         self.router = router
         self.catalog = catalog or ModelCatalog()
+        self.routing_model_alias = routing_model_alias
 
     def models(self) -> dict[str, Any]:
+        data = [
+            {"id": record.id, "object": "model", "owned_by": record.source, **record.model_dump(exclude={"id", "source"})}
+            for record in self.catalog.list()
+        ]
+        if not any(record["id"] == self.routing_model_alias for record in data):
+            data.append({"id": self.routing_model_alias, "object": "model", "owned_by": "local-first-model-router"})
         return {
             "object": "list",
-            "data": [
-                {"id": record.id, "object": "model", "owned_by": record.source, **record.model_dump(exclude={"id", "source"})}
-                for record in self.catalog.list()
-            ],
+            "data": data,
         }
 
     def health(self) -> dict[str, Any]:
         statuses = [backend_status(backend) for backend in self.router.backends]
         return {"status": "ok" if any(item["healthy"] for item in statuses) else "degraded", "backends": statuses}
 
-    def complete(self, body: dict[str, Any]) -> tuple[dict[str, Any], str, str]:
+    def complete(self, body: dict[str, Any]) -> tuple[Any, str, str]:
         messages = body.get("messages")
         if not isinstance(messages, list) or not messages:
             raise RoutingError("messages must be a non-empty list")
         requested_model = body.get("model") if isinstance(body.get("model"), str) else None
+        if requested_model == self.routing_model_alias:
+            requested_model = None
         router_options = body.get("router") if isinstance(body.get("router"), dict) else {}
         requested_provider = body.get("provider") if isinstance(body.get("provider"), str) else router_options.get("provider")
         required_capabilities = list(router_options.get("required_capabilities", []))
@@ -53,8 +65,11 @@ class RouterService:
         )
         forwarded = deepcopy(body)
         forwarded["model"] = plan.selected_model
+        # Router controls are local extensions; do not send them to providers.
+        forwarded.pop("router", None)
+        forwarded.pop("provider", None)
         backend = next(backend for backend in self.router.backends if backend.name == plan.backend_name)
-        response = backend.complete(forwarded)
+        response = backend.stream(forwarded) if forwarded.get("stream") is True else backend.complete(forwarded)
         return response, plan.trace_id, plan.reason_code
 
 
@@ -78,6 +93,16 @@ def create_app(service: RouterService) -> FastAPI:
         try:
             body = await request.json()
             response, trace_id, reason = service.complete(body)
+            if body.get("stream") is True:
+                return StreamingResponse(
+                    response,
+                    media_type="text/event-stream",
+                    headers={
+                        "cache-control": "no-cache",
+                        "x-local-first-trace-id": trace_id,
+                        "x-local-first-route-reason": reason,
+                    },
+                )
             return JSONResponse(
                 response,
                 headers={"x-local-first-trace-id": trace_id, "x-local-first-route-reason": reason},

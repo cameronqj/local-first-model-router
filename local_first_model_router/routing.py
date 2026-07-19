@@ -31,6 +31,8 @@ class RoutePlan(BaseModel):
 def _text(messages: Sequence[dict[str, Any]]) -> str:
     parts: list[str] = []
     for message in messages:
+        if message.get("role") not in {"user", "tool"}:
+            continue
         content = message.get("content", "")
         if isinstance(content, str):
             parts.append(content)

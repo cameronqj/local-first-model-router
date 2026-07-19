@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "experiment": "opencode-coding-harness",
+  "opencode_version": "1.18.0",
+  "model_selector": "local-first-router/local-first-router",
+  "project_dir": "local-first-router-opencode-fixture",
+  "prompt_content_saved": false,
+  "response_content_saved": false,
+  "raw_event_stream_saved": false,
+  "auto_permissions": false,
+  "exit_code": null,
+  "timed_out": true,
+  "duration_ms": 90034.85,
+  "event_count": 0,
+  "event_types": {},
+  "session_ids": [],
+  "stderr_line_count": 0,
+  "router_audit": {
+    "available": true,
+    "events": 2,
+    "selected_tiers": {
+      "local": 1,
+      "premium_remote": 1
+    },
+    "selected_models": {
+      "Qwen/Qwen3-0.6B-GGUF:Q8_0": 1,
+      "kimi-k2.7-code": 1
+    },
+    "reason_codes": {
+      "fast_path": 1,
+      "policy_fallback": 1
+    },
+    "fallback_count": 1,
+    "trace_ids": [
+      "route-b4cfe5a7f5671965",
+      "route-c54d87dd4e46fc91"
+    ]
+  }
+}

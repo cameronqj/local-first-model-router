@@ -148,3 +148,30 @@ clean native function-call classifier. The router intentionally does not add
 local-tool-proxy-style protocol repair.
 
 Artifact: [`functiongemma-270m-it-q8_0-probe.json`](../eval/results/functiongemma-270m-it-q8_0-probe.json).
+
+## 2026-07-18 — OpenCode coding-harness integration probe
+
+OpenCode `1.18.0` was configured locally with a provider named
+`local-first-router` at `http://127.0.0.1:9000/v1`. The router runtime used the
+local Qwen3-0.6B response endpoint, EmbeddingGemma for the advisory signal, and
+an explicitly enabled OpenCode Go `kimi-k2.7-code` remote backend. The provider
+configuration contains no API key; the runtime read `OPENCODE_KEY` from the
+gitignored environment.
+
+Protocol-level results were successful: the virtual `local-first-router` model
+appeared in `/v1/models`; a local streamed request returned HTTP 200 with an
+SSE response; and a forced-capability request returned HTTP 200 after policy
+fallback to `kimi-k2.7-code`, also as SSE. The router strips its internal
+`router` and `provider` controls before forwarding them upstream.
+
+The actual disposable-fixture OpenCode agent trial did not complete. The
+default build agent, with and without `--auto`, reached the router and produced
+sanitized route events, including local selection followed by remote fallback,
+but the CLI emitted no completed JSON event before its 90-second bound. A
+60-second explore-agent trial also timed out. This is recorded as an
+integration limitation, not evidence of successful coding-agent execution.
+The likely next investigation is the provider/model tool-call contract and
+OpenCode session lifecycle; the router should not be treated as a persistent
+coding-harness dependency until a bounded run completes.
+
+Artifact: [`opencode-harness-read-only-v3.json`](../eval/results/opencode-harness-read-only-v3.json).

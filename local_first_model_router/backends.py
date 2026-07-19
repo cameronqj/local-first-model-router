@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from typing import Any, Literal, Optional
 
@@ -66,6 +67,32 @@ class Backend:
             raise
         except (httpx.HTTPError, ValueError) as exc:
             raise ProviderError(f"backend request failed: {type(exc).__name__}", backend=self.name) from exc
+        finally:
+            if own_client:
+                client.close()
+
+    def stream(self, payload: dict[str, Any]) -> Iterator[bytes]:
+        """Pass an OpenAI-compatible SSE stream through without buffering it."""
+
+        url = f"{self.base_url.rstrip('/')}/chat/completions"
+        own_client = self.client is None
+        client = self.client or httpx.Client(timeout=60.0)
+        try:
+            with client.stream("POST", url, json=payload, headers=self._headers()) as response:
+                if response.status_code >= 400:
+                    response.read()
+                    raise ProviderError(f"backend returned HTTP {response.status_code}", backend=self.name)
+                if response.is_stream_consumed:
+                    if response.content:
+                        yield response.content
+                else:
+                    for chunk in response.iter_raw():
+                        if chunk:
+                            yield chunk
+        except ProviderError:
+            raise
+        except (httpx.HTTPError, ValueError) as exc:
+            raise ProviderError(f"backend stream failed: {type(exc).__name__}", backend=self.name) from exc
         finally:
             if own_client:
                 client.close()

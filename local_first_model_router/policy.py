@@ -45,7 +45,13 @@ def required_capabilities_known(decision: RoutingDecision, capabilities: set[str
 def infer_sensitivity(messages: list[dict[str, object]], explicit: Optional[str] = None) -> Literal["public", "private", "confidential"]:
     if explicit in {"public", "private", "confidential"}:
         return explicit  # type: ignore[return-value]
-    text = " ".join(str(message.get("content", "")) for message in messages).lower()
+    # System instructions can contain words such as "private" or "secret"
+    # without the user actually sending sensitive data.
+    text = " ".join(
+        str(message.get("content", ""))
+        for message in messages
+        if message.get("role") in {"user", "tool"}
+    ).lower()
     if any(marker in text for marker in ("secret", "password", "api key", "private key", "confidential")):
         return "confidential"
     if any(marker in text for marker in ("internal", "private", "customer data")):

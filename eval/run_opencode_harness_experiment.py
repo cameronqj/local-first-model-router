@@ -1,0 +1,146 @@
+#!/usr/bin/env python3
+"""Run one redacted OpenCode harness trial through a running router."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import subprocess
+import time
+from collections import Counter
+from pathlib import Path
+from typing import Any, Optional
+
+
+def _json_events(stdout: str) -> list[dict[str, Any]]:
+    events: list[dict[str, Any]] = []
+    for line in stdout.splitlines():
+        try:
+            value = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(value, dict):
+            events.append(value)
+    return events
+
+
+def _collect_ids(value: Any, result: set[str]) -> None:
+    if isinstance(value, dict):
+        for key, child in value.items():
+            if key.lower() in {"sessionid", "session_id", "session-id"} and isinstance(child, str):
+                result.add(child)
+            else:
+                _collect_ids(child, result)
+    elif isinstance(value, list):
+        for child in value:
+            _collect_ids(child, result)
+
+
+def _audit_summary(path: Path, start_size: int) -> dict[str, Any]:
+    if not path.exists():
+        return {"available": False, "events": 0}
+    with path.open("rb") as handle:
+        handle.seek(start_size)
+        lines = handle.read().decode("utf-8", errors="replace").splitlines()
+    records = []
+    for line in lines:
+        try:
+            value = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(value, dict):
+            records.append(value)
+    return {
+        "available": True,
+        "events": len(records),
+        "selected_tiers": dict(Counter(item.get("selected_tier") for item in records if item.get("selected_tier"))),
+        "selected_models": dict(Counter(item.get("selected_model") for item in records if item.get("selected_model"))),
+        "reason_codes": dict(Counter(item.get("reason_code") for item in records if item.get("reason_code"))),
+        "fallback_count": sum(bool(item.get("fallback_used")) for item in records),
+        "trace_ids": [item["trace_id"] for item in records if isinstance(item.get("trace_id"), str)],
+    }
+
+
+def _version(binary: str) -> Optional[str]:
+    try:
+        completed = subprocess.run([binary, "--version"], capture_output=True, text=True, timeout=10, check=False)
+    except OSError:
+        return None
+    value = (completed.stdout or completed.stderr).strip()
+    return value or None
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--prompt", required=True, help="one harness task; never written to the result")
+    parser.add_argument("--project-dir", type=Path, default=Path.cwd())
+    parser.add_argument("--model", default="local-first-router/local-first-router")
+    parser.add_argument("--agent", help="optional OpenCode agent, such as explore or general")
+    parser.add_argument("--opencode-bin", default="opencode")
+    parser.add_argument("--router-audit", type=Path, default=Path("router-audit.jsonl"))
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--timeout", type=float, default=300.0)
+    parser.add_argument("--auto", action="store_true", help="pass OpenCode's dangerous --auto flag")
+    args = parser.parse_args()
+
+    audit_size = args.router_audit.stat().st_size if args.router_audit.exists() else 0
+    command = [
+        args.opencode_bin, "run", "--pure", "--format", "json", "--dir", str(args.project_dir),
+        "--model", args.model,
+    ]
+    if args.agent:
+        command.extend(["--agent", args.agent])
+    if args.auto:
+        command.append("--auto")
+    command.append(args.prompt)
+
+    started = time.perf_counter()
+    timed_out = False
+    try:
+        completed = subprocess.run(command, capture_output=True, text=True, timeout=args.timeout, check=False)
+        exit_code = completed.returncode
+        events = _json_events(completed.stdout)
+        stderr_lines = len(completed.stderr.splitlines())
+    except subprocess.TimeoutExpired as exc:
+        timed_out = True
+        exit_code = None
+        stdout = exc.stdout if isinstance(exc.stdout, str) else ""
+        stderr = exc.stderr if isinstance(exc.stderr, str) else ""
+        events = _json_events(stdout)
+        stderr_lines = len(stderr.splitlines())
+    except OSError:
+        exit_code = 127
+        events = []
+        stderr_lines = 1
+    duration_ms = round((time.perf_counter() - started) * 1000, 2)
+
+    session_ids: set[str] = set()
+    for event in events:
+        _collect_ids(event, session_ids)
+    result = {
+        "schema_version": 1,
+        "experiment": "opencode-coding-harness",
+        "opencode_version": _version(args.opencode_bin),
+        "model_selector": args.model,
+        "project_dir": args.project_dir.name,
+        "prompt_content_saved": False,
+        "response_content_saved": False,
+        "raw_event_stream_saved": False,
+        "auto_permissions": args.auto,
+        "exit_code": exit_code,
+        "timed_out": timed_out,
+        "duration_ms": duration_ms,
+        "event_count": len(events),
+        "event_types": dict(Counter(event.get("type", "unknown") for event in events)),
+        "session_ids": sorted(session_ids),
+        "stderr_line_count": stderr_lines,
+        "router_audit": _audit_summary(args.router_audit, audit_size),
+    }
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps(result, indent=2))
+    return 0 if exit_code == 0 and not timed_out else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

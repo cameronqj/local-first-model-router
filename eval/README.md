@@ -68,3 +68,35 @@ classification-only runs.
 The 60-case fixture is the development set. Repeat the same command with
 `--cases eval/classifier_cases_held_out.json` and a separate output path for
 held-out evidence. Thresholds must be selected using development data only.
+
+## OpenCode harness experiment
+
+The router can be used as an OpenCode provider through the virtual model
+`local-first-router`. This is important because OpenCode sends a model ID on
+each request; the virtual ID enters normal routing and is not a backend model
+override. Add a provider named `local-first-router` to the user's OpenCode
+configuration with base URL `http://127.0.0.1:9000/v1`, then start the router
+with a secret-free experiment config. Configure remote credentials through the
+environment, never in the checked-in file.
+
+Run a read-only harness task without `--auto`:
+
+```bash
+python3 eval/run_opencode_harness_experiment.py \
+  --project-dir /path/to/small-fixture \
+  --model local-first-router/local-first-router \
+  --router-audit /tmp/local-first-router-opencode-audit.jsonl \
+  --output eval/results/opencode-harness-read-only.json \
+  --prompt 'Inspect this fixture and explain one small improvement. Do not edit files.'
+```
+
+Use `--agent explore` when testing OpenCode's read-only subagent behavior, or
+`--agent build` for a full coding-agent trial. The default agent is OpenCode's
+normal build agent.
+
+The result records exit status, event types, duration, session IDs, and
+sanitized router selections. Prompt text, responses, tool arguments, and raw
+OpenCode events are not saved. Capability declarations in the runtime config
+only make a backend eligible for the harness request; they are not measured
+evidence that the model performs those capabilities well. Use a disposable
+fixture first and opt into `--auto` only for a separately approved write test.

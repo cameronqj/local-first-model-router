@@ -1,3 +1,5 @@
+import json
+
 import httpx
 from fastapi.testclient import TestClient
 
@@ -26,7 +28,9 @@ def test_openai_request_and_response_pass_through(local_backend):
     assert response.status_code == 200
     assert response.json()["id"] == "chatcmpl-test"
     assert response.headers["x-local-first-trace-id"].startswith("route-")
-    assert client.get("/v1/models").json()["data"][0]["id"] == "local-model"
+    models = client.get("/v1/models").json()["data"]
+    assert models[0]["id"] == "local-model"
+    assert models[-1]["id"] == "local-first-router"
 
 
 def test_provider_error_is_distinct_from_routing_error(local_backend):
@@ -46,6 +50,53 @@ def test_provider_error_is_distinct_from_routing_error(local_backend):
     )
     assert response.status_code == 502
     assert response.json()["detail"]["type"] == "provider_error"
+
+
+def test_router_alias_does_not_bypass_routing(local_backend):
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"id": "alias", "choices": [{"message": {"content": "local"}}]})
+
+    local_backend.client = httpx.Client(transport=httpx.MockTransport(handler))
+    router = Router(
+        backends=[local_backend],
+        classifier=FakeClassifier(RoutingDecision(
+            intent="routine", complexity="low", required_capabilities=[], sensitivity="public",
+            confidence=0.9, recommended_tier="local", rationale_summary="routine",
+        )),
+    )
+    service = RouterService(router=router, routing_model_alias="local-first-router")
+    response = TestClient(create_app(service)).post(
+        "/v1/chat/completions",
+        json={"model": "local-first-router", "messages": [{"role": "user", "content": "hello"}]},
+    )
+    assert response.status_code == 200
+    assert response.json()["choices"][0]["message"]["content"] == "local"
+
+
+def test_openai_stream_is_passed_through(local_backend):
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert json.loads(request.content)["stream"] is True
+        return httpx.Response(
+            200,
+            headers={"content-type": "text/event-stream"},
+            content=b"data: {\"choices\":[{\"delta\":{\"content\":\"hello\"}}]}\n\ndata: [DONE]\n\n",
+        )
+
+    local_backend.client = httpx.Client(transport=httpx.MockTransport(handler))
+    router = Router(
+        backends=[local_backend],
+        classifier=FakeClassifier(RoutingDecision(
+            intent="routine", complexity="low", required_capabilities=[], sensitivity="public",
+            confidence=0.9, recommended_tier="local", rationale_summary="routine",
+        )),
+    )
+    response = TestClient(create_app(RouterService(router=router))).post(
+        "/v1/chat/completions",
+        json={"model": "local-first-router", "messages": [{"role": "user", "content": "hello"}], "stream": True},
+    )
+    assert response.status_code == 200
+    assert "data: [DONE]" in response.text
+    assert response.headers["x-local-first-trace-id"].startswith("route-")
 
 
 def test_empty_assistant_content_is_not_reported_as_success(local_backend):

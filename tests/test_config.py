@@ -56,6 +56,26 @@ def test_build_service_discovers_multiple_generic_backends(tmp_path, monkeypatch
     assert [backend.api_key for backend in service.router.backends] == [None, "one-secret", "two-secret"]
 
 
+def test_configured_capabilities_are_declared_not_measured(tmp_path, monkeypatch):
+    path = tmp_path / "router.json"
+    path.write_text(json.dumps({
+        "local": {"base_url": "http://local/v1", "model": "local"},
+        "backends": [{
+            "name": "third-party-1", "tier": "premium_remote", "base_url": "http://remote/v1",
+            "model": "remote", "capabilities": {"tool_call": True},
+        }],
+    }))
+
+    def fake_discover(base_url, *, client, timeout_seconds):
+        return [ModelRecord(id="local" if "local" in base_url else "remote", source="test", status="loaded")]
+
+    monkeypatch.setattr(config_module, "discover_llama_models", fake_discover)
+    service = config_module.build_service(str(path))
+    capability = service.router.backends[1].models[0].capabilities["tool_call"]
+    assert capability.declared is True
+    assert capability.measured is None
+
+
 def test_default_classifier_is_embedding_when_kind_is_omitted(tmp_path, monkeypatch):
     path = tmp_path / "router.json"
     path.write_text(json.dumps({"local": {"base_url": "http://local/v1", "model": "local"}}))

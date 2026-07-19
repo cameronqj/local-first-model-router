@@ -14,7 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from .api import RouterService
 from .audit import AuditRecorder, configure_logging
 from .backends import BackendTier, LlamaCppBackend, OpenAICompatibleBackend
-from .catalog import ModelCatalog, ModelRecord, discover_llama_models
+from .catalog import CapabilityInfo, ModelCatalog, ModelRecord, discover_llama_models
 from .classifier import LocalClassifier
 from .embedding import EmbeddingClassifier
 from .policy import RouterPolicy
@@ -29,6 +29,7 @@ class EndpointConfig(BaseModel):
     api_key_env: Optional[str] = None
     enabled: bool = True
     timeout_seconds: float = Field(default=30.0, gt=0)
+    capabilities: dict[str, bool] = Field(default_factory=dict)
 
 
 class ClassifierConfig(EndpointConfig):
@@ -63,6 +64,7 @@ class RouterFileConfig(BaseModel):
         )
     )
     classifier: Optional[ClassifierConfig] = None
+    routing_model_alias: str = "local-first-router"
     backends: list[ProviderConfig] = Field(default_factory=list)
     policy: dict[str, Any] = Field(default_factory=dict)
     logging: LoggingConfig = Field(default_factory=LoggingConfig)
@@ -147,6 +149,27 @@ def _fallback_model(config: EndpointConfig, *, source: str) -> list[ModelRecord]
     return [ModelRecord(id=config.model, source=source, status="loaded")] if config.model else []
 
 
+def _apply_declared_capabilities(records: list[ModelRecord], config: EndpointConfig) -> list[ModelRecord]:
+    """Overlay operator declarations without turning metadata into measurements."""
+
+    if not config.capabilities:
+        return records
+    return [
+        record.model_copy(
+            update={
+                "capabilities": {
+                    **record.capabilities,
+                    **{
+                        name: CapabilityInfo(declared=supported)
+                        for name, supported in config.capabilities.items()
+                    },
+                }
+            }
+        )
+        for record in records
+    ]
+
+
 def _discover(config: EndpointConfig, *, source: str, api_key: Optional[str]) -> tuple[httpx.Client, list[ModelRecord]]:
     client = _client(config, api_key)
     try:
@@ -156,7 +179,7 @@ def _discover(config: EndpointConfig, *, source: str, api_key: Optional[str]) ->
     if config.model:
         selected = [record for record in records if record.id == config.model]
         records = selected or _fallback_model(config, source=source)
-    return client, records
+    return client, _apply_declared_capabilities(records, config)
 
 
 def build_service(
@@ -232,4 +255,4 @@ def build_service(
     )
     catalog = ModelCatalog(refresh_seconds=config.catalog_refresh_seconds)
     catalog.replace(catalog_records)
-    return RouterService(router=router, catalog=catalog)
+    return RouterService(router=router, catalog=catalog, routing_model_alias=config.routing_model_alias)

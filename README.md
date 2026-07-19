@@ -114,8 +114,14 @@ fallback status—not prompts, secrets, full messages, or hidden reasoning. Use
 `--audit-log-path /path/to/file.jsonl` to choose the local log path.
 
 The API is compatible with ordinary OpenAI clients when their base URL points
-to `http://127.0.0.1:9000/v1`. A request's explicit `model` is treated as an
-override and is never silently replaced by another model.
+to `http://127.0.0.1:9000/v1`. For OpenCode, configure its provider model as
+`local-first-router/local-first-router`; this virtual ingress model enters
+normal routing, while a real backend model ID remains an explicit override.
+Streaming responses are passed through for compatible backends. A bounded
+OpenCode harness probe is documented in the [experiment log](docs/experiment-log.md)
+and currently records a timeout rather than a completed coding-agent session.
+A request's explicit real backend `model` is treated as an override and is
+never silently replaced by another model.
 
 ## Development
 
