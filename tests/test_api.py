@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 from local_first_model_router.api import RouterService, create_app
 from local_first_model_router.catalog import ModelCatalog
 from local_first_model_router.classifier import FakeClassifier, RoutingDecision
+from local_first_model_router.policy import RouterPolicy
 from local_first_model_router.routing import Router
 
 
@@ -31,6 +32,52 @@ def test_openai_request_and_response_pass_through(local_backend):
     models = client.get("/v1/models").json()["data"]
     assert models[0]["id"] == "local-model"
     assert models[-1]["id"] == "local-first-router"
+
+
+def test_responses_request_and_response_pass_through(remote_backend):
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/v1/responses"
+        body = json.loads(request.content)
+        assert body["model"] == "remote-model"
+        assert "router" not in body
+        assert "provider" not in body
+        return httpx.Response(200, json={"id": "resp-test", "object": "response", "output": []})
+
+    remote_backend.client = httpx.Client(transport=httpx.MockTransport(handler))
+    router = Router(
+        backends=[remote_backend],
+        policy=RouterPolicy(allow_remote=True),
+        classifier=FakeClassifier(RoutingDecision(
+            intent="routine", complexity="low", required_capabilities=[], sensitivity="public",
+            confidence=0.9, recommended_tier="premium_remote", rationale_summary="routine",
+        )),
+    )
+    response = TestClient(create_app(RouterService(router=router))).post(
+        "/v1/responses",
+        json={
+            "model": "local-first-router",
+            "input": "Answer with exactly FOUR.",
+            "router": {"provider": "remote"},
+        },
+    )
+    assert response.status_code == 200
+    assert response.json()["id"] == "resp-test"
+    assert response.headers["x-local-first-trace-id"].startswith("route-")
+
+
+def test_responses_request_does_not_use_backend_without_responses_capability(local_backend):
+    router = Router(
+        backends=[local_backend],
+        classifier=FakeClassifier(RoutingDecision(
+            intent="routine", complexity="low", required_capabilities=[], sensitivity="public",
+            confidence=0.9, recommended_tier="local", rationale_summary="routine",
+        )),
+    )
+    response = TestClient(create_app(RouterService(router=router))).post(
+        "/v1/responses", json={"model": "local-first-router", "input": "hello"}
+    )
+    assert response.status_code == 503
+    assert response.json()["detail"]["required_capabilities"] == ["responses"]
 
 
 def test_provider_error_is_distinct_from_routing_error(local_backend):

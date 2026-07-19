@@ -45,7 +45,15 @@ class Backend:
     def complete(self, payload: dict[str, Any]) -> dict[str, Any]:
         """Pass the OpenAI request through without tool-call repair or SDK coupling."""
 
-        url = f"{self.base_url.rstrip('/')}/chat/completions"
+        return self._complete_at("chat/completions", payload)
+
+    def responses(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """Pass an OpenAI Responses request through without provider coupling."""
+
+        return self._complete_at("responses", payload)
+
+    def _complete_at(self, endpoint: str, payload: dict[str, Any]) -> dict[str, Any]:
+        url = f"{self.base_url.rstrip('/')}/{endpoint}"
         own_client = self.client is None
         client = self.client or httpx.Client(timeout=60.0)
         try:
@@ -55,7 +63,7 @@ class Backend:
             body = response.json()
             if not isinstance(body, dict):
                 raise ProviderError("backend returned a non-object response", backend=self.name)
-            if payload.get("stream") is not True:
+            if endpoint == "chat/completions" and payload.get("stream") is not True:
                 choices = body.get("choices")
                 if not isinstance(choices, list) or not choices:
                     raise ProviderError("backend returned no choices", backend=self.name)
@@ -74,7 +82,15 @@ class Backend:
     def stream(self, payload: dict[str, Any]) -> Iterator[bytes]:
         """Pass an OpenAI-compatible SSE stream through without buffering it."""
 
-        url = f"{self.base_url.rstrip('/')}/chat/completions"
+        return self._stream_at("chat/completions", payload)
+
+    def responses_stream(self, payload: dict[str, Any]) -> Iterator[bytes]:
+        """Pass an OpenAI Responses SSE stream through without buffering it."""
+
+        return self._stream_at("responses", payload)
+
+    def _stream_at(self, endpoint: str, payload: dict[str, Any]) -> Iterator[bytes]:
+        url = f"{self.base_url.rstrip('/')}/{endpoint}"
         own_client = self.client is None
         client = self.client or httpx.Client(timeout=60.0)
         response: Optional[httpx.Response] = None

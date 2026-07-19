@@ -12,8 +12,8 @@ transports and the classifier uses deterministic fake results.
   timeout/failure, bounded direct endpoint behavior, and no router recursion;
 - policy/routing tests cover fast paths, overrides, privacy, capabilities,
   confidence, health, fallback, and trace reason codes;
-- API tests cover OpenAI-compatible pass-through and distinct routing/provider
-  errors; and
+- API tests cover Chat Completions and Responses pass-through plus distinct
+  routing/provider errors; and
 - metrics tests cover latency/throughput measurement without quality claims.
 
 Run:

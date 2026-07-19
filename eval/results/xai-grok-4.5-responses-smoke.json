@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "experiment": "xai-responses-router-smoke",
+  "endpoint": "https://api.x.ai/v1/responses",
+  "router_endpoint": "http://127.0.0.1:9000/v1/responses",
+  "model": "grok-4.5",
+  "request_content_saved": false,
+  "response_content_saved": false,
+  "router_status": 200,
+  "router_trace_id_recorded": true,
+  "route_reason": "low_classifier_confidence",
+  "response_object": "response",
+  "response_status": "completed",
+  "response_id_recorded": true,
+  "returned_exact_probe_marker": true,
+  "usage": {
+    "input_tokens": 219,
+    "output_tokens": 36,
+    "total_tokens": 255,
+    "reasoning_tokens": 26,
+    "provider_reported_cost_in_usd_ticks": 4364000
+  },
+  "note": "The first attempt exceeded the configured 30-second provider timeout; a 90-second provider timeout succeeded. Cost units are recorded as returned by the provider and are not independently interpreted."
+}

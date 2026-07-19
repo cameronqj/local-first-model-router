@@ -42,8 +42,56 @@ class RouterService:
         statuses = [backend_status(backend) for backend in self.router.backends]
         return {"status": "ok" if any(item["healthy"] for item in statuses) else "degraded", "backends": statuses}
 
-    def complete(self, body: dict[str, Any]) -> tuple[Any, str, str]:
-        messages = body.get("messages")
+    @staticmethod
+    def _response_content(content: Any) -> Any:
+        if isinstance(content, str):
+            return content
+        if isinstance(content, list):
+            parts = []
+            for part in content:
+                if isinstance(part, str):
+                    parts.append({"text": part})
+                elif isinstance(part, dict):
+                    text = part.get("text")
+                    if isinstance(text, str):
+                        parts.append({"text": text})
+            return parts
+        return str(content) if content is not None else ""
+
+    @classmethod
+    def _responses_messages(cls, body: dict[str, Any]) -> list[dict[str, Any]]:
+        """Build a routing-only message view of a Responses request."""
+
+        messages: list[dict[str, Any]] = []
+        input_value = body.get("input")
+        if isinstance(input_value, str):
+            messages.append({"role": "user", "content": input_value})
+        elif isinstance(input_value, dict):
+            role = input_value.get("role", "user")
+            messages.append({
+                "role": role if role in {"user", "tool", "system", "assistant"} else "user",
+                "content": cls._response_content(input_value.get("content", input_value.get("text", ""))),
+            })
+        elif isinstance(input_value, list):
+            for item in input_value:
+                if isinstance(item, str):
+                    messages.append({"role": "user", "content": item})
+                elif isinstance(item, dict):
+                    item_type = item.get("type")
+                    if item_type == "function_call_output":
+                        messages.append({"role": "tool", "content": cls._response_content(item.get("output", ""))})
+                    elif item.get("role") or item_type in {"message", "input_text", "input_image"}:
+                        role = item.get("role", "user")
+                        content = item.get("content", item.get("text", ""))
+                        messages.append({
+                            "role": role if role in {"user", "tool", "system", "assistant"} else "user",
+                            "content": cls._response_content(content),
+                        })
+        if not messages and isinstance(body.get("instructions"), str):
+            messages.append({"role": "user", "content": body["instructions"]})
+        return messages
+
+    def _route(self, body: dict[str, Any], messages: list[dict[str, Any]], *, endpoint_capability: str) -> tuple[Any, str, str]:
         if not isinstance(messages, list) or not messages:
             raise RoutingError("messages must be a non-empty list")
         requested_model = body.get("model") if isinstance(body.get("model"), str) else None
@@ -52,9 +100,13 @@ class RouterService:
         router_options = body.get("router") if isinstance(body.get("router"), dict) else {}
         requested_provider = body.get("provider") if isinstance(body.get("provider"), str) else router_options.get("provider")
         required_capabilities = list(router_options.get("required_capabilities", []))
+        if endpoint_capability == "responses":
+            required_capabilities.append("responses")
         if body.get("tools"):
             required_capabilities.append("tool_call")
         if body.get("response_format"):
+            required_capabilities.append("structured_output")
+        if endpoint_capability == "responses" and isinstance(body.get("text"), dict) and body["text"].get("format"):
             required_capabilities.append("structured_output")
         plan = self.router.route(
             messages,
@@ -69,8 +121,17 @@ class RouterService:
         forwarded.pop("router", None)
         forwarded.pop("provider", None)
         backend = next(backend for backend in self.router.backends if backend.name == plan.backend_name)
-        response = backend.stream(forwarded) if forwarded.get("stream") is True else backend.complete(forwarded)
+        if endpoint_capability == "responses":
+            response = backend.responses_stream(forwarded) if forwarded.get("stream") is True else backend.responses(forwarded)
+        else:
+            response = backend.stream(forwarded) if forwarded.get("stream") is True else backend.complete(forwarded)
         return response, plan.trace_id, plan.reason_code
+
+    def complete(self, body: dict[str, Any]) -> tuple[Any, str, str]:
+        return self._route(body, body.get("messages"), endpoint_capability="chat_completions")
+
+    def responses(self, body: dict[str, Any]) -> tuple[Any, str, str]:
+        return self._route(body, self._responses_messages(body), endpoint_capability="responses")
 
 
 def create_app(service: RouterService) -> FastAPI:
@@ -93,6 +154,38 @@ def create_app(service: RouterService) -> FastAPI:
         try:
             body = await request.json()
             response, trace_id, reason = service.complete(body)
+            if body.get("stream") is True:
+                return StreamingResponse(
+                    response,
+                    media_type="text/event-stream",
+                    headers={
+                        "cache-control": "no-cache",
+                        "x-local-first-trace-id": trace_id,
+                        "x-local-first-route-reason": reason,
+                    },
+                )
+            return JSONResponse(
+                response,
+                headers={"x-local-first-trace-id": trace_id, "x-local-first-route-reason": reason},
+            )
+        except NoSafeBackendError as exc:
+            raise HTTPException(
+                status_code=503,
+                detail={"type": exc.reason_code, "message": str(exc), **exc.details},
+            ) from exc
+        except ProviderError as exc:
+            raise HTTPException(
+                status_code=502,
+                detail={"type": "provider_error", "backend": exc.backend, "message": str(exc)},
+            ) from exc
+        except RoutingError as exc:
+            raise HTTPException(status_code=400, detail={"type": exc.reason_code, "message": str(exc)}) from exc
+
+    @app.post("/v1/responses")
+    async def responses(request: Request) -> JSONResponse:
+        try:
+            body = await request.json()
+            response, trace_id, reason = service.responses(body)
             if body.get("stream") is True:
                 return StreamingResponse(
                     response,

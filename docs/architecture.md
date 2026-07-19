@@ -25,8 +25,8 @@ local-first-model-router
 
 ## Responsibilities
 
-- `api.py` owns the small FastAPI surface and preserves OpenAI request/response
-  bodies while adding safe route headers. The configurable virtual routing
+- `api.py` owns the small FastAPI surface and preserves OpenAI Chat Completions
+  and Responses request/response bodies while adding safe route headers. The configurable virtual routing
   model alias lets clients such as OpenCode provide a model ID without
   bypassing normal routing; real backend IDs remain explicit overrides.
 - `config.py` owns provider-neutral JSON/environment configuration, indexed
@@ -72,9 +72,12 @@ by probes/evaluations.
 ## API boundary
 
 The first public surface is intentionally narrow: `/v1/chat/completions`,
-`/v1/models`, `/health`, and sanitized routing diagnostics. Streaming is passed
-through as an SSE byte stream when requested and supported by the selected
-backend; the router does not attempt to reconstruct streaming tool calls.
+`/v1/responses`, `/v1/models`, `/health`, and sanitized routing diagnostics.
+Responses `input` is converted into a routing-only message view; the original
+request is passed to the selected Responses-capable backend. Streaming is
+passed through as an SSE byte stream when requested and supported by the
+selected backend; the router does not attempt to reconstruct streaming tool
+calls.
 
 ## Persistent runtime configuration
 

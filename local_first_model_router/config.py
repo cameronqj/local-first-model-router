@@ -101,6 +101,11 @@ def _environment_config() -> dict[str, Any]:
         )
         if not base_url:
             continue
+        capabilities = {
+            capability: True
+            for capability in ("responses", "structured_output", "tool_call", "long_context", "vision", "embedding")
+            if _env(f"THIRD_PARTY_SUPPORTS_{capability.upper()}_{index}", "0") == "1"
+        }
         backends.append(
             {
                 "name": _env(f"THIRD_PARTY_NAME_{index}", f"third-party-{index}"),
@@ -110,6 +115,8 @@ def _environment_config() -> dict[str, Any]:
                 "api_key_env": _env(
                     f"THIRD_PARTY_API_KEY_ENV_{index}", f"THIRD_PARTY_INFERENCE_KEY_{index}"
                 ),
+                "timeout_seconds": float(_env(f"THIRD_PARTY_TIMEOUT_SECONDS_{index}", "30")),
+                "capabilities": capabilities,
                 "enabled": _env(f"THIRD_PARTY_ENABLED_{index}", "1") == "1",
             }
         )

@@ -236,3 +236,24 @@ local model, while later tool/planning requests selected the remote tier under
 the existing conservative policy. This separates local model capability from
 remote-provider availability; it is not yet an end-to-end routing-quality or
 cost-savings result.
+
+## 2026-07-19 — xAI Responses API smoke test
+
+The stock OpenAI-compatible xAI endpoint was configured as `third-party-3`
+with base URL `https://api.x.ai/v1`, model `grok-4.5`, key reference `XAI_KEY`,
+and an explicit `responses` capability. The router exposed
+`POST /v1/responses`, converted `input` into a routing-only view, required a
+Responses-capable backend, and forwarded the original request shape.
+
+The first routed request exceeded the default 30-second provider timeout. A
+direct xAI request completed in about 26 seconds, so the experiment timeout was
+raised to 90 seconds. The corrected routed request returned HTTP 200 with a
+Responses object, a trace ID, `status=completed`, model `grok-4.5`, and the
+expected probe marker. Provider usage reported 219 input tokens, 36 output
+tokens, and 255 total tokens. The provider-reported cost field was recorded
+without interpreting its units. The redacted artifact is
+[`xai-grok-4.5-responses-smoke.json`](../eval/results/xai-grok-4.5-responses-smoke.json).
+
+This demonstrates transport and API compatibility, not model quality, coding
+success, or cost savings. xAI's reasoning latency means provider timeout and
+budget settings need to be measured separately from routing latency.

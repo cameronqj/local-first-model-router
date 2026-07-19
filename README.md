@@ -11,7 +11,7 @@ to configured stronger backends.
 
 ## What it does
 
-- serves `POST /v1/chat/completions`, `GET /v1/models`, and `GET /health`;
+- serves `POST /v1/chat/completions`, `POST /v1/responses`, `GET /v1/models`, and `GET /health`;
 - queries and normalizes standard llama.cpp `/v1/models` and router-mode `/models` inventories;
 - uses deterministic fast paths plus a bounded, local-only Pydantic-validated classifier;
 - applies explicit overrides, privacy, capability, health, confidence, and fallback policy;
@@ -101,6 +101,11 @@ and exposes the OpenAI-compatible surface until the process receives its normal
 shutdown signal. The example providers are disabled until you replace their
 URLs/models and set `enabled` to `true`.
 
+The example includes a disabled xAI Responses backend named `third-party-3`:
+`https://api.x.ai/v1`, model `grok-4.5`, and key reference `XAI_KEY`. Enable it
+only with an explicit remote policy and declare the `responses` capability.
+The router does not infer Responses support from a provider name.
+
 The local model is selected by configuration, not by model-name intelligence
 ranking: `local.model` pins an ID when present; otherwise the first discovered
 loaded or sleeping local model is used. The classifier is separately pinned by
@@ -120,6 +125,9 @@ The API is compatible with ordinary OpenAI clients when their base URL points
 to `http://127.0.0.1:9000/v1`. For OpenCode, configure its provider model as
 `local-first-router/local-first-router`; this virtual ingress model enters
 normal routing, while a real backend model ID remains an explicit override.
+Clients using the OpenAI Responses API can use `/v1/responses`; the router
+builds a routing-only view of `input` and preserves the provider's Responses
+request and response shape. A backend must explicitly declare `responses`.
 Streaming responses are passed through for compatible backends, and upstream
 stream-open failures are returned as provider errors before response headers
 are sent. A bounded OpenCode harness control is documented in the

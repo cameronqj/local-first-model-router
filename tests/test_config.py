@@ -18,6 +18,18 @@ def test_indexed_environment_config_is_provider_neutral(monkeypatch):
     assert "secret-value" not in repr(config)
 
 
+def test_indexed_environment_config_can_declare_responses_capability(monkeypatch):
+    monkeypatch.setenv("THIRD_PARTY_INFERENCE_BASE_URL_3", "https://api.x.ai/v1")
+    monkeypatch.setenv("THIRD_PARTY_MODEL_3", "grok-4.5")
+    monkeypatch.setenv("THIRD_PARTY_API_KEY_ENV_3", "XAI_KEY")
+    monkeypatch.setenv("THIRD_PARTY_TIMEOUT_SECONDS_3", "90")
+    monkeypatch.setenv("THIRD_PARTY_SUPPORTS_RESPONSES_3", "1")
+    config = config_module.load_config()
+    assert config.backends[0].api_key_env == "XAI_KEY"
+    assert config.backends[0].timeout_seconds == 90
+    assert config.backends[0].capabilities == {"responses": True}
+
+
 def test_json_config_references_key_without_storing_secret(tmp_path, monkeypatch):
     path = tmp_path / "router.json"
     path.write_text(json.dumps({

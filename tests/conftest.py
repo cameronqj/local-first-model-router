@@ -33,6 +33,7 @@ def remote_model() -> ModelRecord:
         status="loaded",
         context_length=128000,
         capabilities={
+            "responses": CapabilityInfo(measured=True),
             "structured_output": CapabilityInfo(measured=True),
             "tool_call": CapabilityInfo(measured=True),
             "long_context": CapabilityInfo(measured=True),

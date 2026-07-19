@@ -42,6 +42,21 @@
         "long_context": true
       },
       "enabled": false
+    },
+    {
+      "name": "third-party-3",
+      "tier": "premium_remote",
+      "base_url": "https://api.x.ai/v1",
+      "model": "grok-4.5",
+      "api_key_env": "XAI_KEY",
+      "timeout_seconds": 90,
+      "capabilities": {
+        "responses": true,
+        "structured_output": true,
+        "tool_call": true,
+        "long_context": true
+      },
+      "enabled": false
     }
   ],
   "policy": {
