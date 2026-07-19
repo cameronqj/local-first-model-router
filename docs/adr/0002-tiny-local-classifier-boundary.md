@@ -5,10 +5,15 @@
 
 ## Decision
 
-The routing classifier uses a direct configured local OpenAI-compatible endpoint,
-small bounded context/output, no tools, strict schema validation, and a timeout.
-It is never submitted to this router and cannot select itself. Deterministic
-fake classifiers are used in tests.
+The default routing signal is a direct configured local embeddings endpoint using
+prototype similarity. It has no tools, a bounded timeout, and a conservative
+threshold that can only support a local candidate, recommend escalation, or
+abstain. It is never submitted to this router and cannot select itself.
+
+The retained generative adapter uses a direct local OpenAI-compatible chat
+endpoint, bounded context/output, strict schema validation, and the same
+advisory boundary. It is selected explicitly with `classifier.kind=generative`
+and remains experimental.
 
 ## Rationale
 

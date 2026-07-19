@@ -4,6 +4,7 @@ import httpx
 
 from local_first_model_router import config as config_module
 from local_first_model_router.catalog import ModelRecord
+from local_first_model_router.embedding import EmbeddingClassifier
 
 
 def test_indexed_environment_config_is_provider_neutral(monkeypatch):
@@ -53,6 +54,19 @@ def test_build_service_discovers_multiple_generic_backends(tmp_path, monkeypatch
     service = config_module.build_service(str(path))
     assert [backend.name for backend in service.router.backends] == ["local-llama", "third-party-1", "third-party-2"]
     assert [backend.api_key for backend in service.router.backends] == [None, "one-secret", "two-secret"]
+
+
+def test_default_classifier_is_embedding_when_kind_is_omitted(tmp_path, monkeypatch):
+    path = tmp_path / "router.json"
+    path.write_text(json.dumps({"local": {"base_url": "http://local/v1", "model": "local"}}))
+
+    def fake_discover(base_url, *, client, timeout_seconds):
+        return [ModelRecord(id="local", source="test", status="loaded")]
+
+    monkeypatch.setattr(config_module, "discover_llama_models", fake_discover)
+    service = config_module.build_service(str(path))
+    assert isinstance(service.router.classifier, EmbeddingClassifier)
+    assert service.router.classifier.model == "embeddinggemma-300m-qat-Q8_0.gguf"
 
 
 def test_backend_auth_header_is_attached_without_logging_key():

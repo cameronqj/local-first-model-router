@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict
 from .audit import AuditRecorder, RouteAudit, new_trace_id
 from .backends import Backend, BackendTier
 from .classifier import Classifier, RiskDecision, RoutingDecision
+from .embedding import EmbeddingDecision
 from .errors import ClassificationError, NoSafeBackendError
 from .policy import RouterPolicy, infer_sensitivity
 
@@ -79,6 +80,12 @@ def fast_path(
             confidence=0.98, recommended_tier="premium_remote",
             rationale_summary="Planning language is escalated for quality and decomposition risk.",
         )
+    if any(word in text for word in ("tool", "call a function", "use the api")):
+        return RoutingDecision(
+            intent="tool_use", complexity="medium", required_capabilities=sorted(derived_capabilities | {"tool_call"}),
+            sensitivity=sensitivity, confidence=0.9, recommended_tier="cheap_remote",
+            rationale_summary="Tool use requires a declared and measured tool-call capability.",
+        )
     if any(word in text for word in ("write code", "debug", "implement", "refactor", "function", "python")):
         return RoutingDecision(
             intent="coding", complexity="medium", required_capabilities=sorted(derived_capabilities), sensitivity=sensitivity,
@@ -90,12 +97,6 @@ def fast_path(
             intent="structured_extraction", complexity="low", required_capabilities=sorted(derived_capabilities | {"structured_output"}),
             sensitivity=sensitivity, confidence=0.9, recommended_tier="local",
             rationale_summary="Structured-output request requires an explicitly capable model.",
-        )
-    if any(word in text for word in ("tool", "call a function", "use the api")):
-        return RoutingDecision(
-            intent="tool_use", complexity="medium", required_capabilities=sorted(derived_capabilities | {"tool_call"}),
-            sensitivity=sensitivity, confidence=0.9, recommended_tier="cheap_remote",
-            rationale_summary="Tool use requires a declared and measured tool-call capability.",
         )
     obvious_routine_starts = (
         "what is ", "what does ", "define ", "translate ", "convert ",
@@ -213,6 +214,7 @@ class Router:
         if decision is None:
             try:
                 signal = self.classifier.classify(messages)
+                classifier_reason = "classifier"
                 if isinstance(signal, RiskDecision):
                     route_risk = signal.route_risk
                     recommended_tier = "local" if signal.route_risk == "routine" and not signal.needs_escalation else "premium_remote"
@@ -225,10 +227,11 @@ class Router:
                         recommended_tier=recommended_tier,
                         rationale_summary="Advisory risk classifier signal; deterministic policy remains authoritative.",
                     )
+                    if isinstance(signal, EmbeddingDecision):
+                        classifier_reason = f"embedding_{signal.action}"
                 else:
                     decision = signal
                     route_risk = "routine" if decision.recommended_tier == "local" else "complex"
-                classifier_reason = "classifier"
             except ClassificationError:
                 route_risk = "unknown"
                 decision = RoutingDecision(

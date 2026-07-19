@@ -1,0 +1,35 @@
+# ADR 0010: Use EmbeddingGemma as the default ambiguous-request signal
+
+- Status: accepted
+- Date: 2026-07-18
+
+## Decision
+
+Use a local EmbeddingGemma endpoint for ambiguous requests by default. The
+embedding signal compares the request with routine, complex, and unknown
+prototypes. A routine result supports a local candidate only when both
+similarity and margin thresholds pass. Otherwise the signal escalates or
+abstains. Deterministic policy still has final authority and high-risk fast
+paths never reach this classifier.
+
+Keep the Qwen generative adapter and its evaluation artifacts, but require
+`classifier.kind=generative` to select it.
+
+## Evidence
+
+On the initial 60-case fixture, nearest-prototype EmbeddingGemma classification
+had 58.33% accuracy, 2.5% unsafe de-escalation, and low-millisecond p50
+latency (11.14 ms in the saved run; repeat runs varied with local server
+load). With the default `0.45` minimum similarity and `0.01` margin, the
+policy supported 8/60 local candidates, safely handled all 8, escalated 31,
+and abstained on 21. This is a measured operating point, not a universal
+quality or cost claim.
+
+## Consequences
+
+- The default path avoids generative JSON latency and schema failures.
+- Thresholds must be re-evaluated for each model, prototype set, and fixture.
+- Safe local coverage is intentionally limited until broader measurements show
+  that more traffic can be retained without unsafe de-escalation.
+- Estimated cost savings remain unmeasured because task success and provider
+  pricing are not established by this experiment.

@@ -90,14 +90,25 @@ and [`qwen3-1.7b-q4_k_m-60.json`](../eval/results/qwen3-1.7b-q4_k_m-60.json).
 
 `embeddinggemma-300m-qat-Q8_0.gguf` at `http://127.0.0.1:8803/v1` was tested
 with fixed routine/complex/unknown prototype descriptions and cosine
-similarity. All 60 embedding requests succeeded. Accuracy was 58.33%, unsafe
-de-escalation was 2.5% (1/40), abstention was 13.33% (8/60), and p50/p95
-latency was 7.87/9.79 ms. Schema validity is not applicable because the model
-does not generate a routing object.
+similarity. All 60 embedding requests succeeded. Nearest-prototype accuracy
+was 58.33%, baseline unsafe de-escalation was 2.5% (1/40), and baseline
+abstention was 13.33% (8/60). The saved run measured p50/p95 latency of
+11.14/15.88 ms after a 49.98 ms prototype warm-up; repeat warmed runs ranged
+roughly from 8/9 to 17/22 ms under local server load. Schema validity is not
+applicable because the model does not generate a routing object.
+
+With the default conservative policy (`routine_min_similarity=0.45`,
+`routine_min_margin=0.01`), unsafe de-escalation was 0% (0/40), 8/60 requests
+were safely supported as local candidates, 31/60 were direct escalations, and
+21/60 abstained. The 0% point is the selected operating point for now; higher
+local coverage requires further fixture and task evaluation. The risk/coverage
+curve is saved in the artifact.
 
 This is a zero-shot prototype baseline, not a tuned semantic classifier. It is
-promising as a fast advisory signal, but the deterministic policy remains
-authoritative and the fixture is too small to establish general capability.
+promising as a fast advisory signal, but deterministic policy remains
+authoritative and the fixture is too small to establish general capability or
+cost savings. EmbeddingGemma is now the default ambiguous-request signal;
+Qwen remains available only through the explicit generative adapter.
 
 Artifact: [`embeddinggemma-300m-q8_0-60.json`](../eval/results/embeddinggemma-300m-q8_0-60.json).
 

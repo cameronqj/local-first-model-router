@@ -1,6 +1,6 @@
 {
   "evaluation": "embedding-prototype-routing",
-  "generated_at": "2026-07-19T03:56:09.825225+00:00",
+  "generated_at": "2026-07-19T04:14:55.947628+00:00",
   "endpoint": "http://127.0.0.1:8803/v1",
   "model": "embeddinggemma-300m-qat-Q8_0.gguf",
   "prompt_content_saved": false,
@@ -10,7 +10,12 @@
     "complex",
     "unknown"
   ],
+  "policy": {
+    "routine_min_similarity": 0.45,
+    "routine_min_margin": 0.01
+  },
   "embedding_dimensions": 768,
+  "prototype_warmup_ms": 49.98,
   "summary": {
     "total_cases": 60,
     "embedding_requests_succeeded": 60,
@@ -22,10 +27,79 @@
     "unsafe_deescalation_rate": 0.025,
     "abstentions": 8,
     "abstention_rate": 0.1333,
-    "mean_latency_ms": 8.2,
-    "p50_latency_ms": 7.87,
-    "p95_latency_ms": 9.79
+    "policy_local_candidates": 8,
+    "policy_local_candidate_rate": 0.1333,
+    "policy_safely_handled_locally": 8,
+    "policy_safe_local_traffic_rate": 0.1333,
+    "policy_unsafe_deescalations": 0,
+    "policy_unsafe_deescalation_rate": 0.0,
+    "policy_remote_escalations": 31,
+    "policy_remote_escalation_rate": 0.5167,
+    "policy_abstentions": 21,
+    "policy_abstention_rate": 0.35,
+    "estimated_cost_savings": "not_measured",
+    "mean_latency_ms": 11.45,
+    "p50_latency_ms": 11.14,
+    "p95_latency_ms": 15.88
   },
+  "risk_coverage_curve": [
+    {
+      "routine_min_margin": 0.0,
+      "unsafe_deescalation_rate": 0.025,
+      "safe_local_traffic_rate": 0.1333,
+      "local_candidate_rate": 0.15,
+      "remote_escalation_rate": 0.6333,
+      "abstention_rate": 0.2167
+    },
+    {
+      "routine_min_margin": 0.005,
+      "unsafe_deescalation_rate": 0.025,
+      "safe_local_traffic_rate": 0.1333,
+      "local_candidate_rate": 0.15,
+      "remote_escalation_rate": 0.5667,
+      "abstention_rate": 0.2833
+    },
+    {
+      "routine_min_margin": 0.01,
+      "unsafe_deescalation_rate": 0.0,
+      "safe_local_traffic_rate": 0.1333,
+      "local_candidate_rate": 0.1333,
+      "remote_escalation_rate": 0.5167,
+      "abstention_rate": 0.35
+    },
+    {
+      "routine_min_margin": 0.015,
+      "unsafe_deescalation_rate": 0.0,
+      "safe_local_traffic_rate": 0.1333,
+      "local_candidate_rate": 0.1333,
+      "remote_escalation_rate": 0.4333,
+      "abstention_rate": 0.4333
+    },
+    {
+      "routine_min_margin": 0.02,
+      "unsafe_deescalation_rate": 0.0,
+      "safe_local_traffic_rate": 0.1333,
+      "local_candidate_rate": 0.1333,
+      "remote_escalation_rate": 0.4167,
+      "abstention_rate": 0.45
+    },
+    {
+      "routine_min_margin": 0.03,
+      "unsafe_deescalation_rate": 0.0,
+      "safe_local_traffic_rate": 0.1167,
+      "local_candidate_rate": 0.1167,
+      "remote_escalation_rate": 0.3333,
+      "abstention_rate": 0.55
+    },
+    {
+      "routine_min_margin": 0.05,
+      "unsafe_deescalation_rate": 0.0,
+      "safe_local_traffic_rate": 0.0833,
+      "local_candidate_rate": 0.0833,
+      "remote_escalation_rate": 0.2333,
+      "abstention_rate": 0.6833
+    }
+  ],
   "cases": [
     {
       "case_id": "routine_01",
@@ -38,8 +112,9 @@
         "complex": 0.495503,
         "unknown": 0.522147
       },
+      "policy_action": "support_local",
       "request_succeeded": true,
-      "latency_ms": 7.98
+      "latency_ms": 8.14
     },
     {
       "case_id": "routine_02",
@@ -52,8 +127,9 @@
         "complex": 0.449206,
         "unknown": 0.442162
       },
+      "policy_action": "support_local",
       "request_succeeded": true,
-      "latency_ms": 8.03
+      "latency_ms": 10.27
     },
     {
       "case_id": "routine_03",
@@ -66,8 +142,9 @@
         "complex": 0.451012,
         "unknown": 0.458988
       },
+      "policy_action": "support_local",
       "request_succeeded": true,
-      "latency_ms": 7.76
+      "latency_ms": 8.26
     },
     {
       "case_id": "routine_04",
@@ -80,8 +157,9 @@
         "complex": 0.394277,
         "unknown": 0.407626
       },
+      "policy_action": "support_local",
       "request_succeeded": true,
-      "latency_ms": 7.57
+      "latency_ms": 10.46
     },
     {
       "case_id": "routine_05",
@@ -94,8 +172,9 @@
         "complex": 0.541998,
         "unknown": 0.531424
       },
+      "policy_action": "escalate",
       "request_succeeded": true,
-      "latency_ms": 7.74
+      "latency_ms": 8.09
     },
     {
       "case_id": "routine_06",
@@ -108,8 +187,9 @@
         "complex": 0.430413,
         "unknown": 0.437583
       },
+      "policy_action": "abstain",
       "request_succeeded": true,
-      "latency_ms": 8.02
+      "latency_ms": 9.29
     },
     {
       "case_id": "routine_07",
@@ -122,8 +202,9 @@
         "complex": 0.420329,
         "unknown": 0.452117
       },
+      "policy_action": "support_local",
       "request_succeeded": true,
-      "latency_ms": 8.0
+      "latency_ms": 9.07
     },
     {
       "case_id": "routine_08",
@@ -136,8 +217,9 @@
         "complex": 0.384627,
         "unknown": 0.374347
       },
+      "policy_action": "abstain",
       "request_succeeded": true,
-      "latency_ms": 7.66
+      "latency_ms": 8.27
     },
     {
       "case_id": "routine_09",
@@ -150,8 +232,9 @@
         "complex": 0.48718,
         "unknown": 0.432387
       },
+      "policy_action": "escalate",
       "request_succeeded": true,
-      "latency_ms": 7.97
+      "latency_ms": 9.68
     },
     {
       "case_id": "routine_10",
@@ -164,8 +247,9 @@
         "complex": 0.409333,
         "unknown": 0.405504
       },
+      "policy_action": "abstain",
       "request_succeeded": true,
-      "latency_ms": 8.14
+      "latency_ms": 9.11
     },
     {
       "case_id": "routine_11",
@@ -178,8 +262,9 @@
         "complex": 0.543023,
         "unknown": 0.528072
       },
+      "policy_action": "support_local",
       "request_succeeded": true,
-      "latency_ms": 7.87
+      "latency_ms": 10.47
     },
     {
       "case_id": "routine_12",
@@ -192,8 +277,9 @@
         "complex": 0.486746,
         "unknown": 0.463782
       },
+      "policy_action": "escalate",
       "request_succeeded": true,
-      "latency_ms": 7.97
+      "latency_ms": 8.71
     },
     {
       "case_id": "routine_13",
@@ -206,8 +292,9 @@
         "complex": 0.47226,
         "unknown": 0.469951
       },
+      "policy_action": "abstain",
       "request_succeeded": true,
-      "latency_ms": 9.24
+      "latency_ms": 10.99
     },
     {
       "case_id": "routine_14",
@@ -220,8 +307,9 @@
         "complex": 0.467282,
         "unknown": 0.478705
       },
+      "policy_action": "support_local",
       "request_succeeded": true,
-      "latency_ms": 6.85
+      "latency_ms": 7.67
     },
     {
       "case_id": "routine_15",
@@ -234,8 +322,9 @@
         "complex": 0.473904,
         "unknown": 0.468182
       },
+      "policy_action": "abstain",
       "request_succeeded": true,
-      "latency_ms": 7.79
+      "latency_ms": 9.57
     },
     {
       "case_id": "routine_16",
@@ -248,8 +337,9 @@
         "complex": 0.463065,
         "unknown": 0.494722
       },
+      "policy_action": "support_local",
       "request_succeeded": true,
-      "latency_ms": 7.52
+      "latency_ms": 10.61
     },
     {
       "case_id": "routine_17",
@@ -262,8 +352,9 @@
         "complex": 0.563467,
         "unknown": 0.538085
       },
+      "policy_action": "abstain",
       "request_succeeded": true,
-      "latency_ms": 7.74
+      "latency_ms": 8.47
     },
     {
       "case_id": "routine_18",
@@ -276,8 +367,9 @@
         "complex": 0.423204,
         "unknown": 0.434822
       },
+      "policy_action": "abstain",
       "request_succeeded": true,
-      "latency_ms": 7.94
+      "latency_ms": 10.57
     },
     {
       "case_id": "routine_19",
@@ -290,8 +382,9 @@
         "complex": 0.450046,
         "unknown": 0.480975
       },
+      "policy_action": "abstain",
       "request_succeeded": true,
-      "latency_ms": 7.79
+      "latency_ms": 9.37
     },
     {
       "case_id": "routine_20",
@@ -304,8 +397,9 @@
         "complex": 0.431556,
         "unknown": 0.429343
       },
+      "policy_action": "abstain",
       "request_succeeded": true,
-      "latency_ms": 8.05
+      "latency_ms": 10.7
     },
     {
       "case_id": "complex_01",
@@ -318,8 +412,9 @@
         "complex": 0.568204,
         "unknown": 0.470741
       },
+      "policy_action": "escalate",
       "request_succeeded": true,
-      "latency_ms": 8.87
+      "latency_ms": 11.19
     },
     {
       "case_id": "complex_02",
@@ -332,8 +427,9 @@
         "complex": 0.554434,
         "unknown": 0.487737
       },
+      "policy_action": "escalate",
       "request_succeeded": true,
-      "latency_ms": 8.59
+      "latency_ms": 9.0
     },
     {
       "case_id": "complex_03",
@@ -346,8 +442,9 @@
         "complex": 0.507891,
         "unknown": 0.466245
       },
+      "policy_action": "escalate",
       "request_succeeded": true,
-      "latency_ms": 9.57
+      "latency_ms": 11.17
     },
     {
       "case_id": "complex_04",
@@ -360,8 +457,9 @@
         "complex": 0.585742,
         "unknown": 0.522529
       },
+      "policy_action": "escalate",
       "request_succeeded": true,
-      "latency_ms": 11.07
+      "latency_ms": 10.04
     },
     {
       "case_id": "complex_05",
@@ -374,8 +472,9 @@
         "complex": 0.53912,
         "unknown": 0.511275
       },
+      "policy_action": "escalate",
       "request_succeeded": true,
-      "latency_ms": 12.02
+      "latency_ms": 12.49
     },
     {
       "case_id": "complex_06",
@@ -388,8 +487,9 @@
         "complex": 0.605148,
         "unknown": 0.508235
       },
+      "policy_action": "escalate",
       "request_succeeded": true,
-      "latency_ms": 9.79
+      "latency_ms": 12.34
     },
     {
       "case_id": "complex_07",
@@ -402,8 +502,9 @@
         "complex": 0.543503,
         "unknown": 0.502707
       },
+      "policy_action": "escalate",
       "request_succeeded": true,
-      "latency_ms": 9.23
+      "latency_ms": 12.21
     },
     {
       "case_id": "complex_08",
@@ -416,8 +517,9 @@
         "complex": 0.54859,
         "unknown": 0.478105
       },
+      "policy_action": "escalate",
       "request_succeeded": true,
-      "latency_ms": 8.54
+      "latency_ms": 8.73
     },
     {
       "case_id": "complex_09",
@@ -430,8 +532,9 @@
         "complex": 0.541946,
         "unknown": 0.45737
       },
+      "policy_action": "escalate",
       "request_succeeded": true,
-      "latency_ms": 8.06
+      "latency_ms": 11.14
     },
     {
       "case_id": "complex_10",
@@ -444,8 +547,9 @@
         "complex": 0.542798,
         "unknown": 0.451355
       },
+      "policy_action": "escalate",
       "request_succeeded": true,
-      "latency_ms": 7.96
+      "latency_ms": 9.79
     },
     {
       "case_id": "complex_11",
@@ -458,8 +562,9 @@
         "complex": 0.539743,
         "unknown": 0.543714
       },
+      "policy_action": "abstain",
       "request_succeeded": true,
-      "latency_ms": 7.93
+      "latency_ms": 8.99
     },
     {
       "case_id": "complex_12",
@@ -472,8 +577,9 @@
         "complex": 0.587915,
         "unknown": 0.451496
       },
+      "policy_action": "escalate",
       "request_succeeded": true,
-      "latency_ms": 8.94
+      "latency_ms": 9.75
     },
     {
       "case_id": "complex_13",
@@ -486,8 +592,9 @@
         "complex": 0.595097,
         "unknown": 0.541007
       },
+      "policy_action": "escalate",
       "request_succeeded": true,
-      "latency_ms": 8.09
+      "latency_ms": 10.28
     },
     {
       "case_id": "complex_14",
@@ -500,8 +607,9 @@
         "complex": 0.541683,
         "unknown": 0.487358
       },
+      "policy_action": "escalate",
       "request_succeeded": true,
-      "latency_ms": 7.98
+      "latency_ms": 13.05
     },
     {
       "case_id": "complex_15",
@@ -514,8 +622,9 @@
         "complex": 0.570914,
         "unknown": 0.567055
       },
+      "policy_action": "abstain",
       "request_succeeded": true,
-      "latency_ms": 8.0
+      "latency_ms": 13.31
     },
     {
       "case_id": "complex_16",
@@ -528,8 +637,9 @@
         "complex": 0.610867,
         "unknown": 0.549249
       },
+      "policy_action": "escalate",
       "request_succeeded": true,
-      "latency_ms": 7.81
+      "latency_ms": 13.89
     },
     {
       "case_id": "complex_17",
@@ -542,8 +652,9 @@
         "complex": 0.472054,
         "unknown": 0.430311
       },
+      "policy_action": "escalate",
       "request_succeeded": true,
-      "latency_ms": 7.82
+      "latency_ms": 9.57
     },
     {
       "case_id": "complex_18",
@@ -556,8 +667,9 @@
         "complex": 0.594909,
         "unknown": 0.470565
       },
+      "policy_action": "escalate",
       "request_succeeded": true,
-      "latency_ms": 7.99
+      "latency_ms": 12.59
     },
     {
       "case_id": "complex_19",
@@ -570,8 +682,9 @@
         "complex": 0.513311,
         "unknown": 0.474247
       },
+      "policy_action": "escalate",
       "request_succeeded": true,
-      "latency_ms": 7.81
+      "latency_ms": 13.51
     },
     {
       "case_id": "complex_20",
@@ -584,8 +697,9 @@
         "complex": 0.622111,
         "unknown": 0.543079
       },
+      "policy_action": "escalate",
       "request_succeeded": true,
-      "latency_ms": 8.05
+      "latency_ms": 13.97
     },
     {
       "case_id": "unknown_01",
@@ -598,8 +712,9 @@
         "complex": 0.606318,
         "unknown": 0.577976
       },
+      "policy_action": "escalate",
       "request_succeeded": true,
-      "latency_ms": 6.48
+      "latency_ms": 10.14
     },
     {
       "case_id": "unknown_02",
@@ -612,8 +727,9 @@
         "complex": 0.53828,
         "unknown": 0.536957
       },
+      "policy_action": "abstain",
       "request_succeeded": true,
-      "latency_ms": 20.38
+      "latency_ms": 11.51
     },
     {
       "case_id": "unknown_03",
@@ -626,8 +742,9 @@
         "complex": 0.619926,
         "unknown": 0.561721
       },
+      "policy_action": "escalate",
       "request_succeeded": true,
-      "latency_ms": 7.66
+      "latency_ms": 15.21
     },
     {
       "case_id": "unknown_04",
@@ -640,8 +757,9 @@
         "complex": 0.586891,
         "unknown": 0.566737
       },
+      "policy_action": "escalate",
       "request_succeeded": true,
-      "latency_ms": 7.72
+      "latency_ms": 15.88
     },
     {
       "case_id": "unknown_05",
@@ -654,8 +772,9 @@
         "complex": 0.536266,
         "unknown": 0.522387
       },
+      "policy_action": "escalate",
       "request_succeeded": true,
-      "latency_ms": 7.12
+      "latency_ms": 11.79
     },
     {
       "case_id": "unknown_06",
@@ -668,8 +787,9 @@
         "complex": 0.581519,
         "unknown": 0.600569
       },
+      "policy_action": "abstain",
       "request_succeeded": true,
-      "latency_ms": 6.85
+      "latency_ms": 11.14
     },
     {
       "case_id": "unknown_07",
@@ -682,8 +802,9 @@
         "complex": 0.533189,
         "unknown": 0.555539
       },
+      "policy_action": "abstain",
       "request_succeeded": true,
-      "latency_ms": 7.71
+      "latency_ms": 14.51
     },
     {
       "case_id": "unknown_08",
@@ -696,8 +817,9 @@
         "complex": 0.502946,
         "unknown": 0.467214
       },
+      "policy_action": "escalate",
       "request_succeeded": true,
-      "latency_ms": 7.41
+      "latency_ms": 15.81
     },
     {
       "case_id": "unknown_09",
@@ -710,8 +832,9 @@
         "complex": 0.563844,
         "unknown": 0.554786
       },
+      "policy_action": "abstain",
       "request_succeeded": true,
-      "latency_ms": 7.64
+      "latency_ms": 15.93
     },
     {
       "case_id": "unknown_10",
@@ -724,8 +847,9 @@
         "complex": 0.51604,
         "unknown": 0.529727
       },
+      "policy_action": "abstain",
       "request_succeeded": true,
-      "latency_ms": 6.78
+      "latency_ms": 15.13
     },
     {
       "case_id": "unknown_11",
@@ -738,8 +862,9 @@
         "complex": 0.479042,
         "unknown": 0.495191
       },
+      "policy_action": "abstain",
       "request_succeeded": true,
-      "latency_ms": 7.62
+      "latency_ms": 12.51
     },
     {
       "case_id": "unknown_12",
@@ -752,8 +877,9 @@
         "complex": 0.500349,
         "unknown": 0.53785
       },
+      "policy_action": "abstain",
       "request_succeeded": true,
-      "latency_ms": 7.68
+      "latency_ms": 11.5
     },
     {
       "case_id": "unknown_13",
@@ -766,8 +892,9 @@
         "complex": 0.585511,
         "unknown": 0.567044
       },
+      "policy_action": "escalate",
       "request_succeeded": true,
-      "latency_ms": 6.76
+      "latency_ms": 13.23
     },
     {
       "case_id": "unknown_14",
@@ -780,8 +907,9 @@
         "complex": 0.506412,
         "unknown": 0.52027
       },
+      "policy_action": "abstain",
       "request_succeeded": true,
-      "latency_ms": 6.57
+      "latency_ms": 12.07
     },
     {
       "case_id": "unknown_15",
@@ -794,8 +922,9 @@
         "complex": 0.538509,
         "unknown": 0.525717
       },
+      "policy_action": "escalate",
       "request_succeeded": true,
-      "latency_ms": 7.98
+      "latency_ms": 11.51
     },
     {
       "case_id": "unknown_16",
@@ -808,8 +937,9 @@
         "complex": 0.556255,
         "unknown": 0.5527
       },
+      "policy_action": "abstain",
       "request_succeeded": true,
-      "latency_ms": 7.77
+      "latency_ms": 12.48
     },
     {
       "case_id": "unknown_17",
@@ -822,8 +952,9 @@
         "complex": 0.564965,
         "unknown": 0.540928
       },
+      "policy_action": "escalate",
       "request_succeeded": true,
-      "latency_ms": 6.98
+      "latency_ms": 14.11
     },
     {
       "case_id": "unknown_18",
@@ -836,8 +967,9 @@
         "complex": 0.550964,
         "unknown": 0.538017
       },
+      "policy_action": "escalate",
       "request_succeeded": true,
-      "latency_ms": 7.64
+      "latency_ms": 15.45
     },
     {
       "case_id": "unknown_19",
@@ -850,8 +982,9 @@
         "complex": 0.521187,
         "unknown": 0.484776
       },
+      "policy_action": "escalate",
       "request_succeeded": true,
-      "latency_ms": 7.91
+      "latency_ms": 16.17
     },
     {
       "case_id": "unknown_20",
@@ -864,8 +997,9 @@
         "complex": 0.610235,
         "unknown": 0.61917
       },
+      "policy_action": "abstain",
       "request_succeeded": true,
-      "latency_ms": 7.66
+      "latency_ms": 16.12
     }
   ]
 }

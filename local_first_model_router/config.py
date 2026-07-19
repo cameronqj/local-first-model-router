@@ -16,6 +16,7 @@ from .audit import AuditRecorder, configure_logging
 from .backends import BackendTier, LlamaCppBackend, OpenAICompatibleBackend
 from .catalog import ModelCatalog, ModelRecord, discover_llama_models
 from .classifier import LocalClassifier
+from .embedding import EmbeddingClassifier
 from .policy import RouterPolicy
 from .routing import Router
 
@@ -31,8 +32,13 @@ class EndpointConfig(BaseModel):
 
 
 class ClassifierConfig(EndpointConfig):
+    kind: Literal["embedding", "generative"] = "embedding"
     timeout_seconds: float = Field(default=2.0, gt=0)
     max_tokens: int = Field(default=160, gt=0, le=512)
+    routine_min_similarity: float = Field(default=0.45, ge=-1, le=1)
+    routine_min_margin: float = Field(default=0.01, ge=0, le=2)
+    complex_min_similarity: float = Field(default=0.45, ge=-1, le=1)
+    complex_min_margin: float = Field(default=0.01, ge=0, le=2)
 
 
 class ProviderConfig(EndpointConfig):
@@ -71,13 +77,19 @@ def _env(name: str, default: Optional[str] = None) -> Optional[str]:
 def _environment_config() -> dict[str, Any]:
     local_base = _env("LOCAL_BASE_URL", "http://127.0.0.1:8080/v1")
     local_model = _env("LOCAL_MODEL", "Qwen/Qwen3-0.6B-GGUF:Q8_0")
-    classifier_base = _env("CLASSIFIER_BASE_URL", local_base)
-    classifier_model = _env("CLASSIFIER_MODEL", local_model)
+    classifier_base = _env("CLASSIFIER_BASE_URL", "http://127.0.0.1:8803/v1")
+    classifier_model = _env("CLASSIFIER_MODEL", "embeddinggemma-300m-qat-Q8_0.gguf")
+    classifier_kind = _env("CLASSIFIER_KIND", "embedding")
     classifier: dict[str, Any] = {
+        "kind": classifier_kind,
         "base_url": classifier_base,
         "model": classifier_model,
         "timeout_seconds": float(_env("CLASSIFIER_TIMEOUT_SECONDS", "2.0")),
         "max_tokens": int(_env("CLASSIFIER_MAX_TOKENS", "160")),
+        "routine_min_similarity": float(_env("CLASSIFIER_ROUTINE_MIN_SIMILARITY", "0.45")),
+        "routine_min_margin": float(_env("CLASSIFIER_ROUTINE_MIN_MARGIN", "0.01")),
+        "complex_min_similarity": float(_env("CLASSIFIER_COMPLEX_MIN_SIMILARITY", "0.45")),
+        "complex_min_margin": float(_env("CLASSIFIER_COMPLEX_MIN_MARGIN", "0.01")),
     }
     backends: list[dict[str, Any]] = []
     for index in range(1, 10):
@@ -162,7 +174,7 @@ def build_service(
     effective_level = log_level or ("DEBUG" if effective_debug else config.logging.level)
     configure_logging(effective_level)
     classifier_config = config.classifier or ClassifierConfig(
-        base_url=config.local.base_url, model=config.local.model
+        base_url="http://127.0.0.1:8803/v1", model="embeddinggemma-300m-qat-Q8_0.gguf"
     )
     local_key = _api_key(config.local)
     local_client, local_records = _discover(config.local, source="local", api_key=local_key)
@@ -172,13 +184,25 @@ def build_service(
         client=local_client,
         api_key=local_key,
     )
-    classifier = LocalClassifier(
-        base_url=classifier_config.base_url,
-        model=classifier_config.model or config.local.model or "local-classifier",
-        timeout_seconds=classifier_config.timeout_seconds,
-        max_tokens=classifier_config.max_tokens,
-        api_key=_api_key(classifier_config),
-    )
+    if classifier_config.kind == "embedding":
+        classifier = EmbeddingClassifier(
+            base_url=classifier_config.base_url,
+            model=classifier_config.model or "embedding-classifier",
+            timeout_seconds=classifier_config.timeout_seconds,
+            routine_min_similarity=classifier_config.routine_min_similarity,
+            routine_min_margin=classifier_config.routine_min_margin,
+            complex_min_similarity=classifier_config.complex_min_similarity,
+            complex_min_margin=classifier_config.complex_min_margin,
+            api_key=_api_key(classifier_config),
+        )
+    else:
+        classifier = LocalClassifier(
+            base_url=classifier_config.base_url,
+            model=classifier_config.model or config.local.model or "local-classifier",
+            timeout_seconds=classifier_config.timeout_seconds,
+            max_tokens=classifier_config.max_tokens,
+            api_key=_api_key(classifier_config),
+        )
 
     backends = [local]
     catalog_records = list(local_records)

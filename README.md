@@ -46,10 +46,14 @@ declared or measured explicitly, and performance probes do not claim quality.
 On the checked-in 60-case synthetic fixture, Qwen3-0.6B Q8 produced valid JSON
 on 60/60 cases but had 38.33% all-case accuracy and 92.5% unsafe
 de-escalation. Qwen3-1.7B Q4 reached 58.33% accuracy and 60% unsafe
-de-escalation. EmbeddingGemma 300M reached 58.33% accuracy with 2.5% unsafe
-de-escalation and p50/p95 latency of 7.87/9.79 ms in a zero-shot prototype
-experiment. These are fixture-specific measurements, not model rankings or
-quality guarantees. See the [experiment log](docs/experiment-log.md) and
+de-escalation. EmbeddingGemma 300M reached 58.33% nearest-prototype accuracy
+with 2.5% baseline unsafe de-escalation and low-millisecond latency. The saved
+run measured p50/p95 of 11.14/15.88 ms after a 49.98 ms prototype warm-up;
+repeat warmed runs ranged roughly from 8/9 to 17/22 ms under local server load.
+At the default similarity/margin thresholds, the policy produced 0% unsafe
+de-escalation, safely supported 8/60 local candidates, escalated 31/60, and
+abstained on 21/60. These are fixture-specific measurements, not model rankings
+or quality guarantees. See the [experiment log](docs/experiment-log.md) and
 redacted [evaluation artifacts](eval/results/).
 
 Initial build tracking: [GitHub Issue #1](https://github.com/cameronqj/local-first-model-router/issues/1).
@@ -66,6 +70,12 @@ To serve persistently in front of a local llama.cpp-compatible server:
 ```bash
 local-first-model-router serve --config config.example.json
 ```
+
+The example configuration expects the local response model at `:8080` and
+EmbeddingGemma at `:8803` for ambiguous-request classification. If the
+embedding endpoint is unavailable, ambiguous requests fail safe rather than
+being silently downgraded. Qwen remains available by setting
+`classifier.kind` to `generative`.
 
 The config file is provider-neutral and contains no secrets. Point
 `api_key_env` at environment variables such as
@@ -87,8 +97,10 @@ URLs/models and set `enabled` to `true`.
 The local model is selected by configuration, not by model-name intelligence
 ranking: `local.model` pins an ID when present; otherwise the first discovered
 loaded or sleeping local model is used. The classifier is separately pinned by
-`classifier.model` and defaults to the local model. Discovery metadata is only
-descriptive, so capability requirements still have to be declared or measured.
+`classifier.model` and defaults to local EmbeddingGemma on
+`http://127.0.0.1:8803/v1`. Set `classifier.kind` to `generative` to use the
+retained Qwen adapter experimentally. Discovery metadata is only descriptive,
+so capability requirements still have to be declared or measured.
 
 Basic sanitized route logging is enabled by default for `serve`: route events
 are written as JSONL to `router-audit.jsonl` and emitted at INFO level. The log

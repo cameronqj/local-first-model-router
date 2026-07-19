@@ -4,10 +4,14 @@
     "model": "Qwen/Qwen3-0.6B-GGUF:Q8_0"
   },
   "classifier": {
-    "base_url": "http://127.0.0.1:8080/v1",
-    "model": "Qwen/Qwen3-0.6B-GGUF:Q8_0",
+    "kind": "embedding",
+    "base_url": "http://127.0.0.1:8803/v1",
+    "model": "embeddinggemma-300m-qat-Q8_0.gguf",
     "timeout_seconds": 2.0,
-    "max_tokens": 160
+    "routine_min_similarity": 0.45,
+    "routine_min_margin": 0.01,
+    "complex_min_similarity": 0.45,
+    "complex_min_margin": 0.01
   },
   "backends": [
     {

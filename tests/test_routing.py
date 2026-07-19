@@ -1,8 +1,9 @@
 from local_first_model_router.audit import AuditRecorder
 from local_first_model_router.classifier import FakeClassifier, RiskDecision, RoutingDecision
+from local_first_model_router.embedding import EmbeddingDecision
 from local_first_model_router.errors import ClassificationError, NoSafeBackendError
 from local_first_model_router.policy import RouterPolicy
-from local_first_model_router.routing import Router
+from local_first_model_router.routing import Router, fast_path
 
 
 def decision(**updates):
@@ -26,6 +27,13 @@ def test_planning_request_escalates(local_backend, remote_backend):
     plan = router.route([{"role": "user", "content": "Plan a migration roadmap."}])
     assert plan.selected_tier == "premium_remote"
     assert plan.reason_code == "fast_path"
+
+
+def test_tool_request_is_not_misclassified_as_local_coding():
+    decision = fast_path([{"role": "user", "content": "Call a function to inspect the repository."}])
+    assert decision is not None
+    assert decision.intent == "tool_use"
+    assert decision.recommended_tier == "cheap_remote"
 
 
 def test_explicit_model_override_wins(local_backend, remote_backend):
@@ -125,3 +133,27 @@ def test_ambiguous_request_uses_reduced_risk_signal(local_backend, remote_backen
     assert plan.route_risk == "complex"
     assert plan.selected_tier == "premium_remote"
     assert classifier.calls == 1
+
+
+def test_embedding_supports_local_only_after_thresholded_signal(local_backend, remote_backend):
+    classifier = FakeClassifier(EmbeddingDecision(
+        route_risk="routine", needs_escalation=False, action="support_local", confidence=0.82,
+        top_label="routine", top_similarity=0.6, margin=0.08,
+        similarities={"routine": 0.6, "complex": 0.52, "unknown": 0.4},
+    ))
+    router = Router(backends=[local_backend, remote_backend], classifier=classifier)
+    plan = router.route([{"role": "user", "content": "Please help with this unclear request."}])
+    assert plan.selected_tier == "local"
+    assert plan.reason_code == "embedding_support_local"
+
+
+def test_deterministic_high_risk_path_cannot_be_downgraded_by_embedding(local_backend, remote_backend):
+    classifier = FakeClassifier(EmbeddingDecision(
+        route_risk="routine", needs_escalation=False, action="support_local", confidence=0.99,
+        top_label="routine", top_similarity=0.9, margin=0.4,
+        similarities={"routine": 0.9, "complex": 0.5, "unknown": 0.4},
+    ))
+    router = Router(backends=[local_backend, remote_backend], classifier=classifier, policy=RouterPolicy(allow_remote=True))
+    plan = router.route([{"role": "user", "content": "Design the architecture for a distributed system."}])
+    assert plan.selected_tier == "premium_remote"
+    assert classifier.calls == 0

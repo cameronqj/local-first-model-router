@@ -35,11 +35,12 @@ context settings, hardware, prompt fixture version, route, latency, throughput,
 capability probe result, and task success separately. Do not promote a live run
 to a universal claim.
 
-The tiny classifier should be evaluated as a risk detector: report schema-valid
-rate, accuracy over all cases, accuracy over valid cases, unsafe-de-escalation
-rate, abstention rate, and p50/p95 latency. Schema failures count as routing
-failures in all-case accuracy. Unsafe de-escalation is measured over expected
-`complex` and `unknown` cases. Quality ranking, cost savings, and end-to-end
+The default embedding signal should be evaluated as a risk/coverage curve:
+report unsafe-de-escalation rate, safely handled local traffic, local candidate
+rate, remote escalation rate, abstention rate, and p50/p95 latency. The
+generative adapter should additionally report schema-valid rate, accuracy over
+all cases, accuracy over valid cases, and schema failures count as routing
+failures in all-case accuracy. Quality ranking, cost savings, and end-to-end
 task success require separate benchmarks and are not established by routing
 tests.
 

@@ -10,7 +10,7 @@ local-first-model-router
           |
           +--> deterministic fast path
           |
-          +--> direct tiny local classifier (advisory)
+          +--> direct local EmbeddingGemma signal (advisory)
           |
           +--> validated advisory RiskDecision
                     |
@@ -33,11 +33,11 @@ local-first-model-router
   classifies upstream failures as provider errors. It does not repair tool calls.
 - `catalog.py` owns normalized descriptive metadata, cache age, and llama.cpp
   discovery. It does not infer model quality from IDs.
-- `classifier.py` owns the strict local classifier contract and bounded direct
-  HTTP call. The preferred contract is a small `RiskDecision` containing only
-  `route_risk`, `needs_escalation`, and `confidence`; the router derives
-  capabilities and sensitivity outside the model. The classifier has no tools
-  and never targets this router.
+- `embedding.py` owns the default local prototype-similarity signal. It can
+  support a local candidate, recommend escalation, or abstain; it cannot
+  override deterministic policy. `classifier.py` retains the optional Qwen
+  generative adapter with a small strict `RiskDecision` contract. Both are
+  direct local endpoints with no tools and never target this router.
 - `routing.py` owns fast paths, classifier fallback, capability filtering,
   privacy, health, override precedence, and backend selection.
 - `policy.py` owns reusable privacy and policy predicates.
@@ -52,7 +52,7 @@ local-first-model-router
 3. Required capability checks against explicit declared/measured fields.
 4. Backend health and loaded/sleeping availability.
 5. Deterministic fast-path classification.
-6. Direct local classifier classification only when the request is ambiguous.
+6. Direct local EmbeddingGemma classification only when the request is ambiguous.
 7. Confidence threshold and safe escalation.
 8. Configured cost/latency/quality tier policy and bounded fallback.
 
@@ -84,8 +84,9 @@ premium providers without provider-specific CLI flags.
 
 For local selection, `local.model` is an explicit model pin. If it is omitted,
 the first discovered local model with `loaded` or `sleeping` status is selected.
-The classifier has its own `classifier.model` pin and otherwise uses the local
-model. No model name is treated as an intelligence ranking.
+The default classifier is the separately pinned local EmbeddingGemma endpoint;
+the retained generative adapter is selected with `classifier.kind=generative`.
+No model name is treated as an intelligence ranking.
 
 Persistent serving writes sanitized route events to a local JSONL file by
 default. Debug mode increases operational diagnostics only; it does not enable

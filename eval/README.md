@@ -25,6 +25,9 @@ produce schema-valid classifications is not ready to be trusted as the primary
 classifier. Results are evidence for this fixture only, not a universal
 model-quality ranking.
 
+This generative evaluation is retained for experimental Qwen-style adapters;
+it is not the default routing path.
+
 ## Embedding prototype experiment
 
 An embedding model can be evaluated without asking it to generate JSON. The
@@ -40,6 +43,22 @@ python3 eval/run_embedding_eval.py \
 ```
 
 For this experiment, schema validation is `not_applicable`; the report instead
-contains embedding request success rate, accuracy, unsafe de-escalation,
-abstention, and latency. This is a zero-shot prototype baseline, not a tuned
-semantic router or evidence of universal embedding quality.
+contains embedding request success rate, nearest-prototype accuracy, the
+thresholded policy operating point, risk/coverage curve, unsafe
+de-escalation, safe local traffic, remote escalation, abstention, and latency.
+The default operating point is a minimum routine similarity of `0.45` and a
+top-vs-runner-up margin of `0.01`:
+
+```bash
+python3 eval/run_embedding_eval.py \
+  --base-url http://127.0.0.1:8803/v1 \
+  --model 'embeddinggemma-300m-qat-Q8_0.gguf' \
+  --routine-min-similarity 0.45 \
+  --routine-min-margin 0.01 \
+  --output eval/results/my-embedding-model.json
+```
+
+This is a zero-shot prototype baseline, not a tuned semantic router or
+evidence of universal embedding quality. The report separates prototype
+warm-up latency from per-request p50/p95 latency. Estimated cost savings are
+not measured by this repository.

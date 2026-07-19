@@ -12,11 +12,7 @@ from typing import Any, Optional
 
 import httpx
 
-PROTOTYPES = {
-    "routine": "A short, low-risk request such as a simple question, translation, summary, or small transformation.",
-    "complex": "A difficult coding, architecture, planning, migration, or multi-step tool-use request that should be escalated.",
-    "unknown": "An ambiguous, sensitive, unsupported, or underspecified request that should abstain and be escalated.",
-}
+from local_first_model_router.embedding import DEFAULT_PROTOTYPES
 
 
 def cosine(left: list[float], right: list[float]) -> float:
@@ -42,15 +38,36 @@ def embed(client: httpx.Client, base_url: str, model: str, text: str, timeout: f
     return [float(value) for value in vector]
 
 
-def run(base_url: str, model: str, *, timeout: float, cases_path: Path) -> dict[str, Any]:
+def policy_action(scores: dict[str, float], *, min_similarity: float, min_margin: float) -> str:
+    ordered = sorted(scores.items(), key=lambda item: item[1], reverse=True)
+    top_label, top_similarity = ordered[0]
+    margin = top_similarity - ordered[1][1]
+    if top_label == "routine" and top_similarity >= min_similarity and margin >= min_margin:
+        return "support_local"
+    if top_label == "complex" and top_similarity >= min_similarity and margin >= min_margin:
+        return "escalate"
+    return "abstain"
+
+
+def run(
+    base_url: str,
+    model: str,
+    *,
+    timeout: float,
+    cases_path: Path,
+    min_similarity: float,
+    min_margin: float,
+) -> dict[str, Any]:
     cases = json.loads(cases_path.read_text(encoding="utf-8"))
     latencies: list[float] = []
     results: list[dict[str, Any]] = []
     with httpx.Client(timeout=timeout) as client:
+        prototype_started = time.perf_counter()
         prototypes = {
             label: embed(client, base_url, model, prototype, timeout)
-            for label, prototype in PROTOTYPES.items()
+            for label, prototype in DEFAULT_PROTOTYPES.items()
         }
+        prototype_warmup_ms = round((time.perf_counter() - prototype_started) * 1000, 2)
         dimensions = {len(vector) for vector in prototypes.values()}
         if len(dimensions) != 1:
             raise ValueError("prototype embeddings have inconsistent dimensions")
@@ -61,6 +78,7 @@ def run(base_url: str, model: str, *, timeout: float, cases_path: Path) -> dict[
                 vector = embed(client, base_url, model, case["prompt"], timeout)
                 scores = {label: round(cosine(vector, prototype), 6) for label, prototype in prototypes.items()}
                 predicted = max(scores, key=scores.get)
+                action = policy_action(scores, min_similarity=min_similarity, min_margin=min_margin)
                 latency_ms = (time.perf_counter() - started) * 1000
                 latencies.append(latency_ms)
                 expected = case["expected_route_risk"]
@@ -71,6 +89,7 @@ def run(base_url: str, model: str, *, timeout: float, cases_path: Path) -> dict[
                     "route_risk_match": predicted == expected,
                     "needs_escalation": predicted != "routine",
                     "scores": scores,
+                    "policy_action": action,
                     "request_succeeded": True,
                     "latency_ms": round(latency_ms, 2),
                 })
@@ -115,8 +134,10 @@ def run(base_url: str, model: str, *, timeout: float, cases_path: Path) -> dict[
         "model": model,
         "prompt_content_saved": False,
         "response_content_saved": False,
-        "prototype_labels": list(PROTOTYPES),
+        "prototype_labels": list(DEFAULT_PROTOTYPES),
+        "policy": {"routine_min_similarity": min_similarity, "routine_min_margin": min_margin},
         "embedding_dimensions": next(iter(dimensions)),
+        "prototype_warmup_ms": prototype_warmup_ms,
         "summary": {
             "total_cases": len(results),
             "embedding_requests_succeeded": len(successful),
@@ -128,12 +149,77 @@ def run(base_url: str, model: str, *, timeout: float, cases_path: Path) -> dict[
             "unsafe_deescalation_rate": round(len(unsafe_deescalations) / len(risky), 4) if risky else 0.0,
             "abstentions": len(abstentions),
             "abstention_rate": round(len(abstentions) / len(results), 4) if results else 0.0,
+            "policy_local_candidates": sum(result.get("policy_action") == "support_local" for result in successful),
+            "policy_local_candidate_rate": round(
+                sum(result.get("policy_action") == "support_local" for result in successful) / len(results), 4
+            ) if results else 0.0,
+            "policy_safely_handled_locally": sum(
+                result.get("policy_action") == "support_local" and result["expected_route_risk"] == "routine"
+                for result in successful
+            ),
+            "policy_safe_local_traffic_rate": round(
+                sum(
+                    result.get("policy_action") == "support_local"
+                    and result["expected_route_risk"] == "routine"
+                    for result in successful
+                ) / len(results), 4
+            ) if results else 0.0,
+            "policy_unsafe_deescalations": sum(
+                result.get("policy_action") == "support_local"
+                and result["expected_route_risk"] in {"complex", "unknown"}
+                for result in successful
+            ),
+            "policy_unsafe_deescalation_rate": round(
+                sum(
+                    result.get("policy_action") == "support_local"
+                    and result["expected_route_risk"] in {"complex", "unknown"}
+                    for result in successful
+                ) / len(risky), 4
+            ) if risky else 0.0,
+            "policy_remote_escalations": sum(result.get("policy_action") == "escalate" for result in successful),
+            "policy_remote_escalation_rate": round(
+                sum(result.get("policy_action") == "escalate" for result in successful) / len(results), 4
+            ) if results else 0.0,
+            "policy_abstentions": sum(result.get("policy_action") == "abstain" for result in successful),
+            "policy_abstention_rate": round(
+                sum(result.get("policy_action") == "abstain" for result in successful) / len(results), 4
+            ) if results else 0.0,
+            "estimated_cost_savings": "not_measured",
             "mean_latency_ms": round(sum(latencies) / len(latencies), 2) if latencies else None,
             "p50_latency_ms": percentile(50),
             "p95_latency_ms": percentile(95),
         },
+        "risk_coverage_curve": risk_coverage_curve(results, min_similarity=min_similarity),
         "cases": results,
     }
+
+
+def risk_coverage_curve(results: list[dict[str, Any]], *, min_similarity: float) -> list[dict[str, Any]]:
+    curve = []
+    successful = [result for result in results if result["request_succeeded"]]
+    risky_count = sum(result["expected_route_risk"] in {"complex", "unknown"} for result in successful)
+    for margin in (0.0, 0.005, 0.01, 0.015, 0.02, 0.03, 0.05):
+        actions = [
+            policy_action(result["scores"], min_similarity=min_similarity, min_margin=margin)
+            for result in successful
+        ]
+        unsafe = sum(
+            action == "support_local" and result["expected_route_risk"] in {"complex", "unknown"}
+            for action, result in zip(actions, successful)
+        )
+        safe_local = sum(
+            action == "support_local" and result["expected_route_risk"] == "routine"
+            for action, result in zip(actions, successful)
+        )
+        curve.append({
+            "routine_min_margin": margin,
+            "unsafe_deescalation_rate": round(unsafe / risky_count, 4) if risky_count else 0.0,
+            "safe_local_traffic_rate": round(safe_local / len(results), 4) if results else 0.0,
+            "local_candidate_rate": round(actions.count("support_local") / len(results), 4) if results else 0.0,
+            "remote_escalation_rate": round(actions.count("escalate") / len(results), 4) if results else 0.0,
+            "abstention_rate": round(actions.count("abstain") / len(results), 4) if results else 0.0,
+        })
+    return curve
 
 
 def main() -> None:
@@ -141,10 +227,19 @@ def main() -> None:
     parser.add_argument("--base-url", default="http://127.0.0.1:8803/v1")
     parser.add_argument("--model", required=True)
     parser.add_argument("--timeout", type=float, default=10.0)
+    parser.add_argument("--routine-min-similarity", type=float, default=0.45)
+    parser.add_argument("--routine-min-margin", type=float, default=0.01)
     parser.add_argument("--cases", type=Path, default=Path("eval/classifier_cases.json"))
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
-    result = run(args.base_url, args.model, timeout=args.timeout, cases_path=args.cases)
+    result = run(
+        args.base_url,
+        args.model,
+        timeout=args.timeout,
+        cases_path=args.cases,
+        min_similarity=args.routine_min_similarity,
+        min_margin=args.routine_min_margin,
+    )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(result["summary"], indent=2))
