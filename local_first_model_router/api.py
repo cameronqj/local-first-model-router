@@ -24,6 +24,7 @@ from .routing import Router
 
 _TOOL_AUTHORITY_HEADER = "x-local-first-tool-authority"
 _SESSION_HEADER = "x-local-first-session"
+_KNOWN_MESSAGE_ROLES = {"system", "developer", "user", "assistant", "tool", "function"}
 
 _LOGGER = logging.getLogger("local_first_model_router.request_shape")
 
@@ -39,6 +40,12 @@ def _session_source(body: dict[str, Any], session_header: Optional[str]) -> str:
     if isinstance(router_options.get("session_id"), str) and router_options.get("session_id"):
         return "router.session_id"
     return "none"
+
+
+def _sanitized_message_role(value: Any) -> str:
+    """Return only a bounded, protocol-known role for diagnostics."""
+
+    return value if isinstance(value, str) and value in _KNOWN_MESSAGE_ROLES else "unknown"
 
 
 def _elapsed_ms(started: float) -> float:
@@ -289,7 +296,7 @@ class RouterService:
         if _LOGGER.isEnabledFor(logging.DEBUG):
             role_counts: dict[str, int] = {}
             for message in messages:
-                role = str(message.get("role", "?"))
+                role = _sanitized_message_role(message.get("role"))
                 role_counts[role] = role_counts.get(role, 0) + 1
             _LOGGER.debug(
                 "request_shape endpoint=%s session_source=%s session_fp=%s msgs=%d roles=%s inferred_sensitivity=%s body_keys=%s",

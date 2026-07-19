@@ -7,6 +7,7 @@ from local_first_model_router.api import (
     RouterService,
     _declared_tool_authority,
     _request_capabilities,
+    _sanitized_message_role,
     create_app,
 )
 from local_first_model_router.catalog import ModelCatalog
@@ -109,6 +110,13 @@ def test_declared_tool_authority_escalates_write_and_execute_tools():
     assert _declared_tool_authority({"tools": [{"type": "function", "function": {"name": "read_file"}}]}) == "read_only"
     assert _declared_tool_authority({"tools": [{"type": "function", "function": {"name": "write_file"}}]}) == "write"
     assert _declared_tool_authority({"tools": [{"type": "function", "function": {"name": "run_command"}}]}) == "execute"
+
+
+def test_debug_message_role_diagnostic_collapses_untrusted_roles():
+    assert _sanitized_message_role("user") == "user"
+    assert _sanitized_message_role("developer") == "developer"
+    assert _sanitized_message_role("secret\nnot-content") == "unknown"
+    assert _sanitized_message_role({"role": "secret"}) == "unknown"
 
 
 def test_responses_request_does_not_use_backend_without_responses_capability(local_backend):
