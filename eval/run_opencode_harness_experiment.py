@@ -8,6 +8,7 @@ import json
 import subprocess
 import time
 from collections import Counter
+from math import ceil
 from pathlib import Path
 from typing import Any, Optional
 
@@ -53,14 +54,32 @@ def _audit_summary(path: Path, start_size: int) -> dict[str, Any]:
     route_records = [record for record in records if record.get("event_type") != "route_usage"]
     usage_records = [record for record in records if record.get("event_type") == "route_usage"]
     usage_by_tier: dict[str, dict[str, int]] = {}
+    token_totals = {
+        bucket: {key: 0 for key in ("input_tokens", "output_tokens", "total_tokens")}
+        for bucket in ("total", "local", "remote_only")
+    }
+    unreported_usage_count = 0
+    route_latencies: list[float] = []
+    route_ttft: list[float] = []
     for record in usage_records:
         tier = str(record.get("selected_tier", "unknown"))
         usage = record.get("usage") if isinstance(record.get("usage"), dict) else {}
+        if record.get("accounting_status") != "reported":
+            unreported_usage_count += 1
+        if isinstance(record.get("latency_ms"), (int, float)):
+            route_latencies.append(float(record["latency_ms"]))
+        if isinstance(record.get("ttft_ms"), (int, float)):
+            route_ttft.append(float(record["ttft_ms"]))
         totals = usage_by_tier.setdefault(tier, {"input_tokens": 0, "output_tokens": 0, "total_tokens": 0})
         for key in totals:
             value = usage.get(key)
             if isinstance(value, int):
                 totals[key] += value
+                token_totals["total"][key] += value
+                if tier == "local":
+                    token_totals["local"][key] += value
+                elif tier in {"cheap_remote", "premium_remote"}:
+                    token_totals["remote_only"][key] += value
     route_trace_ids = {item.get("trace_id") for item in route_records if isinstance(item.get("trace_id"), str)}
     usage_trace_ids = {item.get("trace_id") for item in usage_records if isinstance(item.get("trace_id"), str)}
     return {
@@ -73,7 +92,22 @@ def _audit_summary(path: Path, start_size: int) -> dict[str, Any]:
         "fallback_count": sum(bool(item.get("fallback_used")) for item in route_records),
         "trace_ids": sorted(route_trace_ids),
         "usage_by_tier": usage_by_tier,
+        "token_totals": token_totals,
         "unaccounted_route_count": len(route_trace_ids - usage_trace_ids),
+        "unreported_usage_count": unreported_usage_count,
+        "route_error_count": sum(item.get("completion_status") == "provider_error" for item in usage_records),
+        "route_latency_ms": _percentiles(route_latencies),
+        "route_ttft_ms": _percentiles(route_ttft),
+    }
+
+
+def _percentiles(values: list[float]) -> dict[str, Optional[float]]:
+    if not values:
+        return {"p50": None, "p95": None}
+    ordered = sorted(values)
+    return {
+        "p50": round(ordered[min(len(ordered) - 1, ceil(0.50 * len(ordered)) - 1)], 2),
+        "p95": round(ordered[min(len(ordered) - 1, ceil(0.95 * len(ordered)) - 1)], 2),
     }
 
 

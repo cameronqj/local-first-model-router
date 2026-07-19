@@ -7,7 +7,7 @@ import logging
 import secrets
 from collections.abc import Iterable
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -57,7 +57,13 @@ class RouteUsage(BaseModel):
     trace_id: str = Field(pattern=r"^route-")
     selected_tier: str
     selected_model: str
-    usage: TokenUsage
+    usage: Optional[TokenUsage] = None
+    accounting_status: Literal["reported", "unreported"] = "unreported"
+    cost_status: Literal["not_inferred"] = "not_inferred"
+    latency_ms: Optional[float] = Field(default=None, ge=0)
+    ttft_ms: Optional[float] = Field(default=None, ge=0)
+    completion_status: Literal["completed", "provider_error"] = "completed"
+    error_type: Optional[str] = None
     streamed: bool = False
 
 

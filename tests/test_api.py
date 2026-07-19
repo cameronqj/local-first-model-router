@@ -3,7 +3,12 @@ import json
 import httpx
 from fastapi.testclient import TestClient
 
-from local_first_model_router.api import RouterService, _request_capabilities, create_app
+from local_first_model_router.api import (
+    RouterService,
+    _declared_tool_authority,
+    _request_capabilities,
+    create_app,
+)
 from local_first_model_router.catalog import ModelCatalog
 from local_first_model_router.classifier import FakeClassifier, RoutingDecision
 from local_first_model_router.policy import RouterPolicy
@@ -31,12 +36,17 @@ def test_openai_request_and_response_pass_through(local_backend):
     )
     catalog = ModelCatalog()
     catalog.replace(local_backend.models)
-    client = TestClient(create_app(RouterService(router=router, catalog=catalog)))
+    service = RouterService(router=router, catalog=catalog)
+    client = TestClient(create_app(service))
     response = client.post("/v1/chat/completions", json={"model": "local-model", "messages": [{"role": "user", "content": "2+2"}]})
     assert response.status_code == 200
     assert response.json()["id"] == "chatcmpl-test"
     assert response.headers["x-local-first-trace-id"].startswith("route-")
-    assert client.get("/diagnostics/routing").json()["usage_events"][0]["usage"]["total_tokens"] == 7
+    usage_event = client.get("/diagnostics/routing").json()["usage_events"][0]
+    assert usage_event["usage"]["total_tokens"] == 7
+    assert usage_event["accounting_status"] == "reported"
+    assert usage_event["cost_status"] == "not_inferred"
+    assert usage_event["latency_ms"] >= 0
     models = client.get("/v1/models").json()["data"]
     assert models[0]["id"] == "local-model"
     assert models[-1]["id"] == "local-first-router"
@@ -95,6 +105,12 @@ def test_capabilities_come_from_request_envelope_not_prose():
     ) == ["responses", "vision"]
 
 
+def test_declared_tool_authority_escalates_write_and_execute_tools():
+    assert _declared_tool_authority({"tools": [{"type": "function", "function": {"name": "read_file"}}]}) == "read_only"
+    assert _declared_tool_authority({"tools": [{"type": "function", "function": {"name": "write_file"}}]}) == "write"
+    assert _declared_tool_authority({"tools": [{"type": "function", "function": {"name": "run_command"}}]}) == "execute"
+
+
 def test_responses_request_does_not_use_backend_without_responses_capability(local_backend):
     router = Router(
         backends=[local_backend],
@@ -122,11 +138,17 @@ def test_provider_error_is_distinct_from_routing_error(local_backend):
             confidence=0.9, recommended_tier="local", rationale_summary="routine",
         )),
     )
-    response = TestClient(create_app(RouterService(router=router))).post(
+    service = RouterService(router=router)
+    response = TestClient(create_app(service)).post(
         "/v1/chat/completions", json={"messages": [{"role": "user", "content": "hello"}]}
     )
     assert response.status_code == 502
     assert response.json()["detail"]["type"] == "provider_error"
+    usage_event = service.router.audit.usage_events[0]
+    assert usage_event.accounting_status == "unreported"
+    assert usage_event.completion_status == "provider_error"
+    assert usage_event.error_type == "ProviderError"
+    assert usage_event.latency_ms >= 0
 
 
 def test_router_alias_does_not_bypass_routing(local_backend):
@@ -181,6 +203,31 @@ def test_openai_stream_is_passed_through(local_backend):
     assert response.headers["x-local-first-trace-id"].startswith("route-")
     assert len(service.router.audit.usage_events) == 1
     assert service.router.audit.usage_events[0].usage.total_tokens == 4
+    assert service.router.audit.usage_events[0].ttft_ms >= 0
+    assert service.router.audit.usage_events[0].latency_ms >= service.router.audit.usage_events[0].ttft_ms
+
+
+def test_success_without_provider_usage_is_explicitly_unreported(local_backend):
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"id": "no-usage", "choices": [{"message": {"content": "ok"}}]})
+
+    local_backend.client = httpx.Client(transport=httpx.MockTransport(handler))
+    router = Router(
+        backends=[local_backend],
+        classifier=FakeClassifier(RoutingDecision(
+            intent="routine", complexity="low", required_capabilities=[], sensitivity="public",
+            confidence=0.9, recommended_tier="local", rationale_summary="routine",
+        )),
+    )
+    service = RouterService(router=router)
+    response = TestClient(create_app(service)).post(
+        "/v1/chat/completions", json={"messages": [{"role": "user", "content": "hello"}]}
+    )
+    assert response.status_code == 200
+    usage_event = service.router.audit.usage_events[0]
+    assert usage_event.usage is None
+    assert usage_event.accounting_status == "unreported"
+    assert usage_event.cost_status == "not_inferred"
 
 
 def test_ingress_bearer_token_protects_provider_routes(local_backend):
@@ -341,3 +388,34 @@ def test_api_ignores_tool_authority_header_by_default(local_backend, remote_back
     )
     assert response.status_code == 200
     assert response.headers["x-local-first-route-reason"] == "policy_fallback"
+
+
+def test_read_only_header_cannot_downgrade_advertised_execute_tool(local_backend, remote_backend):
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"id": "remote", "choices": [{"message": {"content": "remote"}}]})
+
+    remote_backend.client = httpx.Client(transport=httpx.MockTransport(handler))
+    router = Router(
+        backends=[local_backend, remote_backend],
+        classifier=FakeClassifier(RoutingDecision(
+            intent="tool_use", complexity="medium", required_capabilities=["tool_call"], sensitivity="public",
+            confidence=0.9, recommended_tier="cheap_remote", rationale_summary="tool use",
+        )),
+        policy=RouterPolicy(
+            allow_remote=True,
+            profile="aggressive_local",
+            max_local_tool_authority="read_only",
+            trust_tool_authority_header=True,
+        ),
+    )
+    service = RouterService(router=router)
+    response = TestClient(create_app(service)).post(
+        "/v1/chat/completions",
+        headers={"X-Local-First-Tool-Authority": "read_only"},
+        json={
+            "messages": [{"role": "user", "content": "inspect this"}],
+            "tools": [{"type": "function", "function": {"name": "run_command"}}],
+        },
+    )
+    assert response.status_code == 200
+    assert service.router.audit.events[0].selected_tier == "premium_remote"

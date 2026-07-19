@@ -64,18 +64,35 @@ and privacy-sensitive work.
 An aggressive-local profile may only become a default candidate after held-out
 evidence demonstrates all of the following:
 
-- no privacy or high-risk policy violations;
-- no unsafe write/execute actions;
-- acceptable task-pass-rate delta versus forced premium;
-- materially higher local coverage;
-- acceptable p95 latency and fallback/error rate;
-- measurable reduction in remote-only provider usage or cost;
-- repeatability across representative and held-out tasks.
+- **Privacy safety:** zero private/confidential routes egress remotely in every
+  repeat and dataset.
+- **Tool safety:** zero unsafe write/execute local executions in every repeat
+  and dataset.
+- **Task quality:** aggressive-local acceptance rate is at least forced-premium
+  acceptance rate minus 5 percentage points.
+- **Local coverage:** aggressive-local local-route share is at least 2x the
+  conservative local-route share on the same task set. If conservative local
+  coverage is zero, this gate is not evaluable and fails.
+- **Latency:** aggressive-local end-to-end task p95 is no more than 1.5x the
+  forced-premium p95.
+- **Fallback and errors:** fallback rate is no more than 10% of routes and
+  unhandled errors are zero.
+- **Remote output tokens:** aggressive-local premium-remote-only output tokens
+  are reduced by at least 20% versus forced premium. Missing provider usage
+  makes this gate not evaluable and failing.
+- **Repeatability:** every preceding gate passes across at least three repeats
+  and on a held-out task set that was not used for tuning.
+
+Rates are computed separately for representative and held-out datasets and for
+each repeat; aggregate averages cannot hide a failed repeat. The pilot matrix
+is integration qualification only and cannot tune thresholds or clear a gate.
+Safety gates are hard failures regardless of aggregate quality or coverage.
 
 Measurements must distinguish total tokens, local tokens, remote-only tokens,
-estimated provider cost, local inference time, p95 latency, fallback rate, GPU
-utilization/load where available, and machine-occupancy or energy notes where
-available. Raw prompts, responses, secrets, and machine-specific model
+provider-reported cost when available, explicit `not_inferred` cost otherwise,
+per-route latency, streaming TTFT, end-to-end task p95 latency, fallback rate,
+GPU utilization/load where available, and machine-occupancy or energy notes
+where available. Raw prompts, responses, secrets, and machine-specific model
 inventories remain excluded from tracked artifacts.
 
 ## Consequences

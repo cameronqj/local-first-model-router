@@ -5,11 +5,19 @@
 
 ## Decision
 
-For each completed route, record provider-reported input, output, total,
-reasoning, and cache token fields when present. Normalize chat-completions and
-Responses usage into a redacted `route_usage` event keyed by the route trace.
-Streaming usage is recorded when an upstream usage event is present; missing
-usage remains explicitly unaccounted rather than estimated from the prompt.
+For every attempted provider call, record a redacted `route_usage` event keyed
+by the route trace. The event includes provider-reported input, output, total,
+reasoning, and cache token fields when present; wall-clock route latency; and,
+for streaming, time to first chunk. Normalize chat-completions and Responses
+usage into the same schema. A successful response without provider usage is
+recorded as `accounting_status=unreported`; it is never estimated from prompt
+or response text. Provider failures retain a latency/error event so failed
+routes do not disappear from the denominator.
+
+Every usage event emits `cost_status=not_inferred` unless a future explicit
+provider price table is configured. Evaluation summaries separate total,
+local, and remote-only token buckets and report unavailable soft metrics such
+as GPU utilization or energy as unavailable rather than inventing values.
 
 The router supports an optional bearer token configured by environment-variable
 name. When enabled it protects model discovery, diagnostics, and inference

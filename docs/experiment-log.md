@@ -469,3 +469,28 @@ a read-only tool request with the trusted harness header selected local. A
 real OpenCode read-only session completed successfully; its sanitized audit
 record showed local read-only tool routing and premium planning turns. No
 repository prompts, responses, or tool arguments were saved.
+
+## 2026-07-19 — Authority-aware OpenCode matrix pilot
+
+The new disposable live-matrix runner exercised three arms (conservative,
+aggressive-local, and forced-premium), three repeats, and one representative
+plus one held-out task in each of the seven ADR 0011 categories. Each task ran
+in a fresh temporary fixture with an ephemeral router configuration, bearer
+ingress token, and `read_only` tool-authority header. The runner captured
+sanitized route selections, task acceptance checks, per-route latency, fallback
+status, and total/local/remote-only token buckets without saving prompts,
+responses, secrets, or machine inventories.
+
+The pilot is not promotion evidence. The configured external provider returned
+authentication failures during the run, so OpenCode tasks timed out, provider
+usage was unreported, remote-only token totals were zero, and all ADR 0011
+promotion gates remain non-evaluable. No full phase should be run until the
+external provider credential/model path is repaired. A separate direct smoke
+test against the pinned local `gemma4-12b` returned the expected marker with 30
+provider-reported tokens, confirming local reachability and accounting.
+
+The pilot result was intentionally kept outside the repository at
+`/tmp/local-first-router-live-pilot.json`; rerunning it is documented in
+[`eval/README.md`](../eval/README.md). This result demonstrates the experiment
+workflow and a real upstream blocker, not local coverage, quality, or token
+savings.

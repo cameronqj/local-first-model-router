@@ -1,4 +1,4 @@
-.PHONY: install test lint check demo run clean
+.PHONY: install test lint redaction check demo run clean
 
 install:
 	python3 -m pip install -e .
@@ -12,7 +12,10 @@ test:
 lint:
 	python3 -m ruff check .
 
-check: lint test
+redaction:
+	python3 eval/check_redaction.py
+
+check: lint test redaction
 
 demo:
 	python3 -m local_first_model_router.cli demo

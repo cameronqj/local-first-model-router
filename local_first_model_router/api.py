@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hmac
 import json
+import time
 from collections.abc import Iterator
 from copy import deepcopy
 from typing import Any, Optional
@@ -20,6 +21,10 @@ from .policy import resolve_tool_authority
 from .routing import Router
 
 _TOOL_AUTHORITY_HEADER = "x-local-first-tool-authority"
+
+
+def _elapsed_ms(started: float) -> float:
+    return round(max(0.0, (time.perf_counter() - started) * 1000), 2)
 
 
 def _has_image_content(messages: list[dict[str, Any]]) -> bool:
@@ -76,6 +81,34 @@ def _request_capabilities(
     ):
         capabilities.append("vision")
     return sorted(set(capabilities))
+
+
+def _declared_tool_authority(body: dict[str, Any]) -> str:
+    """Infer the minimum authority implied by structured tool declarations.
+
+    A harness header describes the authority it is willing to grant, while the
+    request envelope describes what the model could invoke. A read-only grant
+    must not downgrade a request that advertises write or execute tools.
+    Names and descriptions are only a conservative safety signal; they never
+    grant authority.
+    """
+
+    tools = body.get("tools")
+    if not isinstance(tools, list):
+        return "none"
+    authority = "read_only"
+    for tool in tools:
+        if not isinstance(tool, dict):
+            continue
+        function = tool.get("function") if isinstance(tool.get("function"), dict) else tool
+        rendered = " ".join(
+            str(function.get(key, "")) for key in ("name", "description")
+        ).lower()
+        if any(marker in rendered for marker in ("execute", "shell", "bash", "command", "run_", "terminal")):
+            return "execute"
+        if any(marker in rendered for marker in ("write", "edit", "patch", "delete", "remove", "move")):
+            authority = "write"
+    return authority
 
 
 class RouterService:
@@ -183,6 +216,10 @@ class RouterService:
             tool_authority_header,
             trust_header=self.router.policy.trust_tool_authority_header,
         )
+        declared_tool_authority = _declared_tool_authority(body)
+        authority_rank = {"none": 0, "read_only": 1, "write": 2, "execute": 3}
+        if tool_authority != "none" and authority_rank[declared_tool_authority] > authority_rank[tool_authority]:
+            tool_authority = declared_tool_authority
         plan = self.router.route(
             messages,
             requested_model=requested_model,
@@ -197,53 +234,92 @@ class RouterService:
         forwarded.pop("router", None)
         forwarded.pop("provider", None)
         backend = next(backend for backend in self.router.backends if backend.name == plan.backend_name)
-        if endpoint_capability == "responses":
-            response = backend.responses_stream(forwarded) if forwarded.get("stream") is True else backend.responses(forwarded)
-        else:
-            response = backend.stream(forwarded) if forwarded.get("stream") is True else backend.complete(forwarded)
+        started = time.perf_counter()
+        try:
+            if endpoint_capability == "responses":
+                response = backend.responses_stream(forwarded) if forwarded.get("stream") is True else backend.responses(forwarded)
+            else:
+                response = backend.stream(forwarded) if forwarded.get("stream") is True else backend.complete(forwarded)
+        except ProviderError as exc:
+            self._record_usage(
+                plan,
+                usage=None,
+                latency_ms=_elapsed_ms(started),
+                completion_status="provider_error",
+                error_type=type(exc).__name__,
+                streamed=forwarded.get("stream") is True,
+            )
+            raise
         if forwarded.get("stream") is True:
-            response = self._record_stream_usage(response, plan)
+            response = self._record_stream_usage(response, plan, started)
         else:
-            usage = usage_from_response(response)
-            if usage is not None:
-                self.router.audit.record_usage(
-                    RouteUsage(
-                        trace_id=plan.trace_id,
-                        selected_tier=plan.selected_tier,
-                        selected_model=plan.selected_model,
-                        usage=usage,
-                    )
-                )
+            self._record_usage(plan, usage_from_response(response), latency_ms=_elapsed_ms(started))
         return response, plan
 
-    def _record_stream_usage(self, response: Iterator[bytes], plan: Any) -> Iterator[bytes]:
+    def _record_usage(
+        self,
+        plan: Any,
+        usage: Any,
+        *,
+        latency_ms: float,
+        ttft_ms: Optional[float] = None,
+        completion_status: str = "completed",
+        error_type: Optional[str] = None,
+        streamed: bool = False,
+    ) -> None:
+        self.router.audit.record_usage(
+            RouteUsage(
+                trace_id=plan.trace_id,
+                selected_tier=plan.selected_tier,
+                selected_model=plan.selected_model,
+                usage=usage,
+                accounting_status="reported" if usage is not None else "unreported",
+                latency_ms=latency_ms,
+                ttft_ms=ttft_ms,
+                completion_status=completion_status,
+                error_type=error_type,
+                streamed=streamed,
+            )
+        )
+
+    def _record_stream_usage(self, response: Iterator[bytes], plan: Any, started: float) -> Iterator[bytes]:
         recorded = False
-        for chunk in response:
-            yield chunk
-            if recorded:
-                continue
-            try:
+        first_chunk_at: Optional[float] = None
+        usage = None
+        error_type: Optional[str] = None
+        try:
+            for chunk in response:
+                if first_chunk_at is None and chunk:
+                    first_chunk_at = time.perf_counter()
+                yield chunk
+                if recorded:
+                    continue
                 for line in chunk.decode("utf-8", errors="replace").splitlines():
                     if not line.startswith("data:"):
                         continue
                     payload = line[5:].strip()
                     if payload == "[DONE]":
                         continue
-                    usage = usage_from_response(json.loads(payload))
+                    try:
+                        usage = usage_from_response(json.loads(payload))
+                    except (UnicodeDecodeError, json.JSONDecodeError, TypeError):
+                        continue
                     if usage is not None:
-                        self.router.audit.record_usage(
-                            RouteUsage(
-                                trace_id=plan.trace_id,
-                                selected_tier=plan.selected_tier,
-                                selected_model=plan.selected_model,
-                                usage=usage,
-                                streamed=True,
-                            )
-                        )
                         recorded = True
                         break
-            except (UnicodeDecodeError, json.JSONDecodeError, TypeError):
-                continue
+        except Exception as exc:
+            error_type = type(exc).__name__
+            raise
+        finally:
+            self._record_usage(
+                plan,
+                usage,
+                latency_ms=_elapsed_ms(started),
+                ttft_ms=((first_chunk_at - started) * 1000 if first_chunk_at is not None else None),
+                completion_status="provider_error" if error_type else "completed",
+                error_type=error_type,
+                streamed=True,
+            )
 
     def complete(self, body: dict[str, Any], *, tool_authority_header: Optional[str] = None) -> tuple[Any, Any]:
         return self._route(
