@@ -17,10 +17,11 @@ from .backends import backend_status
 from .catalog import ModelCatalog
 from .errors import NoSafeBackendError, ProviderError, RoutingError
 from .metrics import usage_from_response
-from .policy import resolve_tool_authority
+from .policy import SessionSensitivityStore, infer_sensitivity, resolve_tool_authority
 from .routing import Router
 
 _TOOL_AUTHORITY_HEADER = "x-local-first-tool-authority"
+_SESSION_HEADER = "x-local-first-session"
 
 
 def _elapsed_ms(started: float) -> float:
@@ -83,6 +84,29 @@ def _request_capabilities(
     return sorted(set(capabilities))
 
 
+def _session_id(body: dict[str, Any], header_value: Optional[str]) -> Optional[str]:
+    """Source an opaque session id used only to look up sticky sensitivity.
+
+    Priority: an `X-Local-First-Session` header, then the OpenAI-compatible
+    top-level `user` field, then `router.session_id`. The value is never
+    logged, stored with message content, or written into the route audit; it
+    is used solely as a key into the bounded `SessionSensitivityStore`. With
+    none present there is no session to pin, and `unknown_sensitivity_mode`
+    is the only remaining backstop for keyword-less traffic.
+    """
+
+    if isinstance(header_value, str) and header_value:
+        return header_value
+    user = body.get("user")
+    if isinstance(user, str) and user:
+        return user
+    router_options = body.get("router") if isinstance(body.get("router"), dict) else {}
+    session_id = router_options.get("session_id")
+    if isinstance(session_id, str) and session_id:
+        return session_id
+    return None
+
+
 def _declared_tool_authority(body: dict[str, Any]) -> str:
     """Infer the minimum authority implied by structured tool declarations.
 
@@ -119,11 +143,13 @@ class RouterService:
         catalog: Optional[ModelCatalog] = None,
         routing_model_alias: str = "local-first-router",
         ingress_token: Optional[str] = None,
+        sensitivity_store: Optional[SessionSensitivityStore] = None,
     ) -> None:
         self.router = router
         self.catalog = catalog or ModelCatalog()
         self.routing_model_alias = routing_model_alias
         self.ingress_token = ingress_token
+        self.sensitivity_store = sensitivity_store or SessionSensitivityStore()
 
     def models(self) -> dict[str, Any]:
         data = [
@@ -197,6 +223,7 @@ class RouterService:
         *,
         endpoint_capability: str,
         tool_authority_header: Optional[str] = None,
+        session_header: Optional[str] = None,
     ) -> tuple[Any, Any]:
         if not isinstance(messages, list) or not messages:
             raise RoutingError("messages must be a non-empty list")
@@ -220,11 +247,31 @@ class RouterService:
         authority_rank = {"none": 0, "read_only": 1, "write": 2, "execute": 3}
         if tool_authority != "none" and authority_rank[declared_tool_authority] > authority_rank[tool_authority]:
             tool_authority = declared_tool_authority
+
+        # Per-request sensitivity is inferred (or explicitly declared) from
+        # only this request's own text; a multi-turn session can state a
+        # privacy phrase once and never repeat it in later, condensed turns.
+        # Elevate to the highest sensitivity ever seen for this session so a
+        # later benign-looking turn cannot egress a privacy-sensitive
+        # conversation. See ADR 0014. Sensitivity is monotonic: it is only
+        # ever elevated here, never downgraded.
+        declared_sensitivity = router_options.get("sensitivity")
+        declared_sensitivity = declared_sensitivity if isinstance(declared_sensitivity, str) else None
+        request_sensitivity = infer_sensitivity(
+            messages,
+            declared_sensitivity,
+            unknown_default=(
+                "private" if self.router.policy.unknown_sensitivity_mode == "local_only" else "public"
+            ),
+        )
+        session_id = _session_id(body, session_header)
+        effective_sensitivity = self.sensitivity_store.elevate(session_id, request_sensitivity)
+
         plan = self.router.route(
             messages,
             requested_model=requested_model,
             requested_provider=requested_provider,
-            explicit_sensitivity=router_options.get("sensitivity"),
+            explicit_sensitivity=effective_sensitivity,
             required_capabilities=required_capabilities,
             tool_authority=tool_authority,
         )
@@ -321,20 +368,34 @@ class RouterService:
                 streamed=True,
             )
 
-    def complete(self, body: dict[str, Any], *, tool_authority_header: Optional[str] = None) -> tuple[Any, Any]:
+    def complete(
+        self,
+        body: dict[str, Any],
+        *,
+        tool_authority_header: Optional[str] = None,
+        session_header: Optional[str] = None,
+    ) -> tuple[Any, Any]:
         return self._route(
             body,
             body.get("messages"),
             endpoint_capability="chat_completions",
             tool_authority_header=tool_authority_header,
+            session_header=session_header,
         )
 
-    def responses(self, body: dict[str, Any], *, tool_authority_header: Optional[str] = None) -> tuple[Any, Any]:
+    def responses(
+        self,
+        body: dict[str, Any],
+        *,
+        tool_authority_header: Optional[str] = None,
+        session_header: Optional[str] = None,
+    ) -> tuple[Any, Any]:
         return self._route(
             body,
             self._responses_messages(body),
             endpoint_capability="responses",
             tool_authority_header=tool_authority_header,
+            session_header=session_header,
         )
 
 
@@ -377,6 +438,7 @@ def create_app(service: RouterService) -> FastAPI:
             response, plan = service.complete(
                 body,
                 tool_authority_header=request.headers.get(_TOOL_AUTHORITY_HEADER),
+                session_header=request.headers.get(_SESSION_HEADER),
             )
             if body.get("stream") is True:
                 return StreamingResponse(
@@ -413,6 +475,7 @@ def create_app(service: RouterService) -> FastAPI:
             response, plan = service.responses(
                 body,
                 tool_authority_header=request.headers.get(_TOOL_AUTHORITY_HEADER),
+                session_header=request.headers.get(_SESSION_HEADER),
             )
             if body.get("stream") is True:
                 return StreamingResponse(

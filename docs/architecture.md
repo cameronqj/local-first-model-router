@@ -31,6 +31,12 @@ local-first-model-router
   harnesses that cannot add router-specific request fields. The configurable virtual routing
   model alias lets clients such as OpenCode provide a model ID without
   bypassing normal routing; real backend IDs remain explicit overrides.
+  It also owns session-sticky privacy sensitivity: a bounded, content-free
+  in-memory map from an opaque session id to the highest sensitivity seen so
+  far, elevated once per request before routing and never downgraded
+  (ADR 0014). This closes a gap that per-request-only sensitivity inference
+  cannot: a multi-turn session can state a privacy phrase once and omit it
+  from later, condensed turns.
 - `config.py` owns provider-neutral JSON/environment configuration, indexed
   credential references, startup discovery, and persistent service construction.
 - `backends.py` owns the provider boundary. It sends OpenAI-compatible JSON and

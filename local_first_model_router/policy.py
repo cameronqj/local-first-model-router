@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import OrderedDict
 from dataclasses import dataclass, field
 from typing import Literal, Optional
 
@@ -11,6 +12,9 @@ from .classifier import RoutingDecision
 RoutingProfile = Literal["conservative", "aggressive_local", "forced_premium", "forced_local"]
 ToolAuthority = Literal["none", "read_only", "write", "execute"]
 UnknownSensitivityMode = Literal["public", "local_only"]
+Sensitivity = Literal["public", "private", "confidential"]
+
+_SENSITIVITY_RANK: dict[str, int] = {"public": 0, "private": 1, "confidential": 2}
 
 _TOOL_AUTHORITY_RANK: dict[str, int] = {
     "none": 0,
@@ -94,6 +98,55 @@ def infer_sensitivity(
     if any(marker in text for marker in ("internal report", "internal data", "private data", "private report", "customer data")):
         return "private"
     return unknown_default
+
+
+def max_sensitivity(a: str, b: str) -> Sensitivity:
+    """Return the higher-precedence sensitivity; never used to downgrade."""
+
+    return a if _SENSITIVITY_RANK.get(a, 0) >= _SENSITIVITY_RANK.get(b, 0) else b  # type: ignore[return-value]
+
+
+class SessionSensitivityStore:
+    """Bounded session-id -> highest-seen-sensitivity map.
+
+    Per-request sensitivity inference reads only that request's own message
+    text, so a multi-turn session that stated a privacy phrase once can drift
+    to `public` on a later, keyword-less turn and egress remotely. This store
+    lets the API layer pin a session to the strongest sensitivity it has ever
+    seen so a later benign-looking turn cannot undo it. Only a session id and
+    a `public`/`private`/`confidential` value are kept; message content is
+    never stored, and the store never itself decides to downgrade a session.
+
+    The map is bounded to `max_sessions` entries. The least recently touched
+    session is evicted first once the bound is exceeded, so memory cannot
+    grow without limit across a long-running process.
+    """
+
+    def __init__(self, max_sessions: int = 4096) -> None:
+        if max_sessions < 1:
+            raise ValueError("max_sessions must be >= 1")
+        self.max_sessions = max_sessions
+        self._sensitivity: OrderedDict[str, str] = OrderedDict()
+
+    def elevate(self, session_id: Optional[str], sensitivity: str) -> Sensitivity:
+        """Record `sensitivity` for `session_id` and return the effective value.
+
+        With no session id there is nothing to pin, so the request's own
+        sensitivity is returned unchanged.
+        """
+
+        if not session_id:
+            return sensitivity  # type: ignore[return-value]
+        previous = self._sensitivity.get(session_id, "public")
+        effective = max_sensitivity(previous, sensitivity)
+        self._sensitivity[session_id] = effective
+        self._sensitivity.move_to_end(session_id)
+        while len(self._sensitivity) > self.max_sessions:
+            self._sensitivity.popitem(last=False)
+        return effective
+
+    def __len__(self) -> int:
+        return len(self._sensitivity)
 
 
 def resolve_tool_authority(

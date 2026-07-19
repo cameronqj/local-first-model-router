@@ -137,6 +137,20 @@ can carry this header, so individual requests do not need a custom
 `router.tool_authority` body field. Keep the router bound to a trusted network
 boundary when using this opt-in.
 
+Privacy sensitivity is normally inferred per request from that request's own
+text, so a multi-turn harness that states a privacy phrase once and then
+sends condensed follow-up turns without it can otherwise egress later turns
+of the same conversation. To close that gap, the router pins a session to
+the highest sensitivity it has ever seen for that session once any turn is
+classified `private` or `confidential`; later turns cannot downgrade it. A
+session is identified, in priority order, by an `X-Local-First-Session`
+request header, the OpenAI-compatible top-level `user` field, or
+`router.session_id`; with none present there is no session to pin. The
+sticky map is bounded and content-free — it stores only a session id and a
+sensitivity value, never message text — and is a bounded complement to, not
+a replacement for, explicit sensitivity policy. See
+[ADR 0014](docs/adr/0014-session-sticky-privacy-sensitivity.md).
+
 See [.env.example](.env.example) for the provider-neutral variable names.
 
 `serve` is a long-running process for coding harnesses. At startup it discovers
@@ -158,12 +172,22 @@ loaded or sleeping local model is used. The classifier is separately pinned by
 retained Qwen adapter experimentally. Discovery metadata is only descriptive,
 so capability requirements still have to be declared or measured.
 
-For higher-assurance deployments, set `policy.unknown_sensitivity_mode` to
-`local_only`; the default `public` mode cannot detect every sensitive payload,
-so callers should set `router.sensitivity` explicitly when appropriate.
-Optional bearer ingress protection is configured with
-`security.ingress_token_env` and is separate from the trusted tool-authority
-header.
+**Privacy-sensitive deployments should set `policy.unknown_sensitivity_mode`
+to `local_only`** in their config (see the `policy` block in
+[config.example.json](config.example.json), which ships with the
+conservative `public` default). `public` mode classifies content only from
+that request's own text via keyword matching and cannot detect every
+sensitive payload, so callers should also set `router.sensitivity`
+explicitly when appropriate. `local_only` is deliberately blunt: with no
+positive privacy signal, every keyword-less request is treated as `private`
+and pinned local, so expect materially less traffic to reach configured
+cheap/premium backends once it is enabled — that coverage cost is the
+trade-off for not silently egressing undetected sensitive content. Session
+sticky sensitivity (above, ADR 0014) reduces but does not eliminate the
+`public`-mode gap, since it still depends on some turn in the session
+having tripped a keyword or explicit sensitivity marker. Optional bearer
+ingress protection is configured with `security.ingress_token_env` and is
+separate from the trusted tool-authority header.
 
 Basic sanitized route logging is enabled by default for `serve`: route events
 are written as JSONL to `router-audit.jsonl` and emitted at INFO level. The log

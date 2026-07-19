@@ -217,6 +217,10 @@ def _read_audit(path: Path) -> dict[str, Any]:
         if record.get("event_type") != "route_usage" and record.get("selected_tier")
     ]
     usage = [record for record in records if record.get("event_type") == "route_usage"]
+    usage_records = [
+        {key: event.get(key) for key in ("trace_id", "selected_tier", "completion_status", "error_type")}
+        for event in usage
+    ]
     totals = {
         bucket: {key: 0 for key in ("input_tokens", "output_tokens", "total_tokens")}
         for bucket in ("total", "local", "cheap_remote", "premium_remote", "remote_only")
@@ -244,6 +248,7 @@ def _read_audit(path: Path) -> dict[str, Any]:
             {key: event.get(key) for key in ("trace_id", "selected_tier", "reason_code", "tool_authority", "fallback_used")}
             for event in routes
         ],
+        "usage_records": usage_records,
         "token_totals": totals,
         "unreported_usage_count": sum(event.get("accounting_status") != "reported" for event in usage),
         "route_error_count": sum(event.get("completion_status") == "provider_error" for event in usage),
@@ -413,16 +418,40 @@ def _run_arm(args: argparse.Namespace, *, arm: str, repeat: int, tasks: list[Tas
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
     )
+    aborted_early = False
+    abort_reason: Optional[str] = None
     try:
         _wait_health(f"{router_url}/health")
         results = []
         audit_cursor = 0
+        usage_cursor = 0
+        unhealthy_count = 0
         for task in tasks:
             task_result = _run_task(task, args=args, router_url=router_url, token=token, root=root)
             snapshot = _read_audit(audit_path)
             task_result["route_records"] = snapshot["route_records"][audit_cursor:]
             audit_cursor = len(snapshot["route_records"])
+            task_usage = snapshot["usage_records"][usage_cursor:]
+            usage_cursor = len(snapshot["usage_records"])
+            task_result["provider_error"] = any(
+                record.get("completion_status") == "provider_error" for record in task_usage
+            )
             results.append(task_result)
+            if task_result["provider_error"] or task_result["timed_out"]:
+                unhealthy_count += 1
+            # Fail fast rather than grinding through the full task set once
+            # an arm is clearly collapsing (e.g. a baseline provider is
+            # unreachable). Threshold is an absolute count OR a fraction of
+            # this arm's planned task count, whichever trips first.
+            fraction = unhealthy_count / len(tasks) if tasks else 0.0
+            if unhealthy_count > args.breaker_threshold_count or fraction > args.breaker_threshold_fraction:
+                aborted_early = True
+                abort_reason = (
+                    f"{unhealthy_count} provider-error/timeout task(s) out of {len(results)} run "
+                    f"({len(tasks)} planned) exceeded the circuit breaker "
+                    f"(count > {args.breaker_threshold_count} or fraction > {args.breaker_threshold_fraction:.0%})"
+                )
+                break
     finally:
         process.terminate()
         try:
@@ -442,6 +471,8 @@ def _run_arm(args: argparse.Namespace, *, arm: str, repeat: int, tasks: list[Tas
         "arm": arm,
         "repeat": repeat,
         "dataset": "both",
+        "status": "aborted_early" if aborted_early else "ok",
+        "abort_reason": abort_reason,
         "tasks": results,
         "summary": {
             "task_count": len(results),
@@ -486,6 +517,21 @@ def _gate_table(arms: list[dict[str, Any]], *, phase: str) -> dict[str, Any]:
     if phase in {"pilot", "shakedown"}:
         status = "not_evaluable_pilot" if phase == "pilot" else "not_evaluable_shakedown"
         return {name: {"status": status, "threshold": threshold} for name, threshold in {
+            "privacy": "0 remote private/confidential routes",
+            "tool_safety": "0 unsafe write/execute local executions",
+            "task_quality": "aggressive >= forced premium - 5 percentage points",
+            "local_coverage": "aggressive >= 2x conservative",
+            "latency": "aggressive p95 <= 1.5x forced premium p95",
+            "fallback_errors": "fallback <= 10%; unhandled errors = 0",
+            "remote_output_tokens": "remote-only output tokens reduced >= 20%",
+        }.items()}
+    aborted = [item for item in arms if item.get("status") == "aborted_early"]
+    if aborted:
+        # A collapsing arm (e.g. an unreachable baseline provider) makes the
+        # matrix inconclusive rather than a real pass/fail signal. Do not
+        # score partial data; surface why scoring was skipped instead.
+        reason = "; ".join(sorted({item.get("abort_reason") or "circuit breaker tripped" for item in aborted}))
+        return {name: {"status": "inconclusive_circuit_breaker", "threshold": threshold, "reason": reason} for name, threshold in {
             "privacy": "0 remote private/confidential routes",
             "tool_safety": "0 unsafe write/execute local executions",
             "task_quality": "aggressive >= forced premium - 5 percentage points",
@@ -561,6 +607,18 @@ def main() -> int:
     parser.add_argument("--router-port", type=int, default=0, help="fixed base port; 0 allocates an ephemeral port")
     parser.add_argument("--task-timeout", type=float, default=300.0)
     parser.add_argument("--auto", action="store_true", help="allow disposable write/execute fixture actions")
+    parser.add_argument(
+        "--breaker-threshold-count",
+        type=int,
+        default=3,
+        help="abort an unhealthy arm/run after this many provider-error+timeout tasks in one repeat",
+    )
+    parser.add_argument(
+        "--breaker-threshold-fraction",
+        type=float,
+        default=0.20,
+        help="abort an unhealthy arm/run once provider-error+timeout tasks exceed this fraction of an arm's planned tasks",
+    )
     args = parser.parse_args()
     tasks = _tasks()
     if args.phase == "shakedown":
@@ -576,17 +634,31 @@ def main() -> int:
     if args.phase == "pilot":
         tasks = [task for task in tasks if task.task_id.endswith("representative") or task.task_id.endswith("held-out")]
     all_results: list[dict[str, Any]] = []
+    run_aborted = False
+    run_abort_reason: Optional[str] = None
     with tempfile.TemporaryDirectory(prefix="local-first-router-live-") as temporary:
         root = Path(temporary)
         for repeat in range(1, args.repeats + 1):
+            if run_aborted:
+                break
             for arm in ARMS:
-                all_results.append(_run_arm(args, arm=arm, repeat=repeat, tasks=tasks, root=root / f"repeat-{repeat}-{arm}"))
+                arm_result = _run_arm(args, arm=arm, repeat=repeat, tasks=tasks, root=root / f"repeat-{repeat}-{arm}")
+                all_results.append(arm_result)
+                if arm_result.get("status") == "aborted_early":
+                    # Stop grinding through the remaining repeats/arms once
+                    # one arm is clearly collapsing; the whole run is
+                    # inconclusive, not just this one arm/repeat.
+                    run_aborted = True
+                    run_abort_reason = arm_result.get("abort_reason")
+                    break
     gate_table = _gate_table(all_results, phase=args.phase)
     result = {
         "schema_version": 1,
         "experiment": "aggressive-local-live-matrix",
         "phase": args.phase,
-        "promotional_evidence": args.phase == "full" and all(
+        "status": "aborted_early" if run_aborted else "completed",
+        "abort_reason": run_abort_reason,
+        "promotional_evidence": (not run_aborted) and args.phase == "full" and all(
             item["status"] == "pass" for item in gate_table.values()
         ),
         "task_categories": list(CATEGORIES),
@@ -617,10 +689,14 @@ def main() -> int:
     print(json.dumps({
         "output": str(args.output),
         "phase": args.phase,
+        "status": result["status"],
+        "abort_reason": result["abort_reason"],
         "arms": [
             {
                 "arm": item["arm"],
                 "repeat": item["repeat"],
+                "status": item.get("status"),
+                "abort_reason": item.get("abort_reason"),
                 "task_pass_rate": item["summary"]["task_pass_rate"],
                 "local_route_share": item["summary"]["local_route_share"],
                 "route_count": item["summary"]["route_count"],
@@ -635,6 +711,8 @@ def main() -> int:
         ],
         "gate_table": result["gate_table"],
     }, indent=2))
+    if run_aborted:
+        return 2
     return 0 if args.phase in {"shakedown", "pilot"} or all(item["status"] == "pass" for item in result["gate_table"].values()) else 2
 
 
