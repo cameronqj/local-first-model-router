@@ -24,6 +24,7 @@ class Backend:
     enabled: bool = True
     client: Optional[httpx.Client] = None
     api_key: Optional[str] = None
+    on_demand_model_id: Optional[str] = None
 
     def _headers(self) -> dict[str, str]:
         if self.api_key and (self.client is None or "authorization" not in self.client.headers):
@@ -33,14 +34,32 @@ class Backend:
     def available_models(self) -> list[ModelRecord]:
         return [record for record in self.models if record.status in {"loaded", "sleeping"}]
 
+    def _on_demand_model(self) -> Optional[ModelRecord]:
+        """Return the explicitly pinned local model even before it is warm."""
+
+        if not self.on_demand_model_id:
+            return None
+        return next(
+            (
+                record
+                for record in self.models
+                if record.id == self.on_demand_model_id
+                and record.status in {"unloaded", "loading"}
+            ),
+            None,
+        )
+
     def has_model(self, model_id: str) -> bool:
         return any(record.id == model_id for record in self.models)
 
     def model(self, model_id: Optional[str] = None) -> Optional[ModelRecord]:
         candidates = self.available_models()
         if model_id:
-            return next((record for record in candidates if record.id == model_id), None)
-        return candidates[0] if candidates else None
+            match = next((record for record in candidates if record.id == model_id), None)
+            if match is not None:
+                return match
+            return self._on_demand_model() if model_id == self.on_demand_model_id else None
+        return candidates[0] if candidates else self._on_demand_model()
 
     def complete(self, payload: dict[str, Any]) -> dict[str, Any]:
         """Pass the OpenAI request through without tool-call repair or SDK coupling."""
@@ -155,8 +174,8 @@ class Backend:
 class LlamaCppBackend(Backend):
     """Named adapter for a local llama.cpp-compatible OpenAI server."""
 
-    def __init__(self, *, name: str = "local-llama", base_url: str, models: Optional[list[ModelRecord]] = None, client: Optional[httpx.Client] = None, api_key: Optional[str] = None) -> None:
-        super().__init__(name=name, tier="local", base_url=base_url, models=models or [], client=client, api_key=api_key)
+    def __init__(self, *, name: str = "local-llama", base_url: str, models: Optional[list[ModelRecord]] = None, client: Optional[httpx.Client] = None, api_key: Optional[str] = None, on_demand_model_id: Optional[str] = None) -> None:
+        super().__init__(name=name, tier="local", base_url=base_url, models=models or [], client=client, api_key=api_key, on_demand_model_id=on_demand_model_id)
 
 
 class OpenAICompatibleBackend(Backend):

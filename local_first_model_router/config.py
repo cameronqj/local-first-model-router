@@ -223,6 +223,7 @@ def build_service(
         models=local_records,
         client=local_client,
         api_key=local_key,
+        on_demand_model_id=config.local.model,
     )
     if classifier_config.kind == "embedding":
         classifier = EmbeddingClassifier(

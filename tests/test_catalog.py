@@ -1,3 +1,4 @@
+from local_first_model_router.backends import LlamaCppBackend
 from local_first_model_router.catalog import ModelCatalog, normalize_models_payload
 
 
@@ -64,3 +65,26 @@ def test_lifecycle_statuses_are_preserved():
         source="llama_router",
     )
     assert [record.status for record in records] == ["loaded", "loading", "unloaded", "sleeping", "failed"]
+
+
+def test_pinned_local_model_can_load_on_demand_from_unloaded_inventory(local_model):
+    model = local_model.model_copy(update={"id": "qwopus27-coder-mtp", "status": "unloaded"})
+    backend = LlamaCppBackend(
+        base_url="http://local/v1",
+        models=[model],
+        on_demand_model_id=model.id,
+    )
+
+    assert backend.model() is model
+    assert backend.model(model.id) is model
+    assert backend.available_models() == []
+
+
+def test_unpinned_or_failed_models_still_require_available_status(local_model):
+    unloaded = local_model.model_copy(update={"id": "unloaded", "status": "unloaded"})
+    failed = local_model.model_copy(update={"id": "failed", "status": "failed"})
+    backend = LlamaCppBackend(base_url="http://local/v1", models=[unloaded, failed])
+
+    assert backend.model() is None
+    assert backend.model("unloaded") is None
+    assert backend.model("failed") is None
