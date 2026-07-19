@@ -129,9 +129,13 @@ python3 eval/run_aggressive_live_matrix.py \
   --local-base-url http://192.168.1.161:8080/v1 \
   --local-model gemma4-12b \
   --remote-base-url https://opencode.ai/zen/go/v1 \
-  --remote-model kimi-k2.7-code \
-  --remote-name opencode-go \
+  --remote-model deepseek-v4-flash \
+  --remote-name opencode-go-premium \
   --remote-api-key-env OPENCODE_KEY \
+  --cheap-base-url https://opencode.ai/zen/go/v1 \
+  --cheap-model kimi-k2.7-code \
+  --cheap-name opencode-go-cheap \
+  --cheap-key-env OPENCODE_KEY \
   --task-timeout 90 \
   --output /tmp/router-shakedown.json
 ```
@@ -141,6 +145,15 @@ unhandled errors before a scored pilot is attempted. `policy_fallback_rate`
 is reported separately from provider errors: a policy fallback means the
 preferred tier was unavailable and another configured tier was selected; it
 does not by itself prove an upstream outage.
+
+The scored matrix uses one fixed topology: local, `kimi-k2.7-code` as the
+cheap control, and `deepseek-v4-flash` as the premium control. The requested
+`deepdesk-4-flash` identifier is not supported by the configured endpoint;
+`deepseek-v4-flash` is the available model used in the recorded experiment.
+These model names do not
+establish quality or price; the artifact keeps `cost_status` and quality
+claims as not inferred. The audit and token totals report local,
+`cheap_remote`, `premium_remote`, and combined `remote_only` buckets.
 
 ## Authority-aware live matrix
 

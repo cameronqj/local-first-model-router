@@ -1,4 +1,4 @@
-from local_first_model_router.audit import AuditRecorder
+from local_first_model_router.audit import AuditRecorder, RouteUsage
 from local_first_model_router.classifier import FakeClassifier, RiskDecision, RoutingDecision
 from local_first_model_router.embedding import EmbeddingDecision
 from local_first_model_router.errors import ClassificationError, NoSafeBackendError
@@ -13,6 +13,18 @@ def decision(**updates):
     }
     values.update(updates)
     return RoutingDecision(**values)
+
+
+def _two_remote_backends(remote_backend, remote_model):
+    cheap_model = remote_model.model_copy(update={"id": "cheap-model", "source": "cheap-remote"})
+    cheap_backend = remote_backend.__class__(
+        name="cheap",
+        tier="cheap_remote",
+        base_url="http://cheap/v1",
+        models=[cheap_model],
+        enabled=True,
+    )
+    return cheap_backend, remote_backend
 
 
 def test_routine_request_selects_local(local_backend, remote_backend):
@@ -37,6 +49,85 @@ def test_tool_request_is_not_misclassified_as_local_coding():
     assert decision is not None
     assert decision.intent == "tool_use"
     assert decision.recommended_tier == "cheap_remote"
+
+
+def test_tool_use_selects_cheap_remote_when_both_remote_tiers_are_available(
+    local_backend, remote_backend, remote_model
+):
+    cheap_backend, premium_backend = _two_remote_backends(remote_backend, remote_model)
+    audit = AuditRecorder()
+    router = Router(
+        backends=[local_backend, cheap_backend, premium_backend],
+        classifier=FakeClassifier(decision()),
+        audit=audit,
+        policy=RouterPolicy(
+            allow_remote=True,
+            fallback_tiers={"local": ("cheap_remote",), "cheap_remote": ("premium_remote",), "premium_remote": ()},
+        ),
+    )
+    plan = router.route(
+        [{"role": "user", "content": "Call a function to inspect the repository."}],
+        required_capabilities=["tool_call"],
+        tool_authority="read_only",
+    )
+    assert plan.selected_tier == "cheap_remote"
+    assert not plan.fallback_used
+    assert audit.last() is not None
+    assert audit.last().selected_tier == "cheap_remote"
+
+    usage = RouteUsage(
+        trace_id=plan.trace_id,
+        selected_tier=plan.selected_tier,
+        selected_model=plan.selected_model,
+    )
+    audit.record_usage(usage)
+    assert audit.usage_events[-1].selected_tier == "cheap_remote"
+
+
+def test_tool_use_falls_back_from_unhealthy_cheap_to_premium(
+    local_backend, remote_backend, remote_model
+):
+    cheap_backend, premium_backend = _two_remote_backends(remote_backend, remote_model)
+    cheap_backend.healthy = False
+    router = Router(
+        backends=[local_backend, cheap_backend, premium_backend],
+        classifier=FakeClassifier(decision()),
+        policy=RouterPolicy(
+            allow_remote=True,
+            fallback_tiers={"local": ("cheap_remote",), "cheap_remote": ("premium_remote",), "premium_remote": ()},
+        ),
+    )
+    plan = router.route(
+        [{"role": "user", "content": "Call a function to inspect the repository."}],
+        required_capabilities=["tool_call"],
+        tool_authority="read_only",
+    )
+    assert plan.selected_tier == "premium_remote"
+    assert plan.fallback_used
+    assert plan.reason_code == "policy_fallback"
+
+
+def test_planning_stays_premium_when_cheap_remote_is_available(
+    local_backend, remote_backend, remote_model
+):
+    cheap_backend, premium_backend = _two_remote_backends(remote_backend, remote_model)
+    audit = AuditRecorder()
+    router = Router(
+        backends=[local_backend, cheap_backend, premium_backend],
+        classifier=FakeClassifier(decision()),
+        audit=audit,
+        policy=RouterPolicy(
+            allow_remote=True,
+            fallback_tiers={"local": ("cheap_remote",), "cheap_remote": ("premium_remote",), "premium_remote": ()},
+        ),
+    )
+    plan = router.route([{"role": "user", "content": "Plan a migration roadmap."}])
+    assert plan.selected_tier == "premium_remote"
+    assert not plan.fallback_used
+    assert audit.last() is not None
+    assert audit.last().selected_tier == "premium_remote"
+    audit.record_usage(RouteUsage(trace_id=plan.trace_id, selected_tier=plan.selected_tier, selected_model=plan.selected_model))
+    assert audit.usage_events[-1].selected_tier == "premium_remote"
 
 
 def test_aggressive_local_requires_explicit_read_only_tool_authority(local_backend, remote_backend):

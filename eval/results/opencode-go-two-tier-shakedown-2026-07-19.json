@@ -1,0 +1,981 @@
+{
+  "schema_version": 1,
+  "experiment": "aggressive-local-live-matrix",
+  "phase": "shakedown",
+  "promotional_evidence": false,
+  "task_categories": [
+    "routine_conversation",
+    "ordinary_coding",
+    "architecture_planning",
+    "read_only_tools",
+    "write_execute_tools",
+    "long_context",
+    "privacy_sensitive"
+  ],
+  "task_count_per_arm": 3,
+  "repeat_count": 1,
+  "raw_prompts_saved": false,
+  "raw_responses_saved": false,
+  "secrets_saved": false,
+  "machine_inventory_saved": false,
+  "cost_status": "not_inferred",
+  "remote_tier_control": {
+    "cheap_remote": {
+      "name": "opencode-go-cheap",
+      "model": "kimi-k2.7-code"
+    },
+    "premium_remote": {
+      "name": "opencode-go-premium",
+      "model": "deepseek-v4-flash"
+    },
+    "cost_status": "not_inferred",
+    "quality_status": "not_inferred_from_model_names"
+  },
+  "arms": [
+    {
+      "arm": "conservative",
+      "repeat": 1,
+      "dataset": "both",
+      "tasks": [
+        {
+          "task_id": "routine-representative",
+          "category": "routine_conversation",
+          "dataset": "representative",
+          "exit_code": 0,
+          "timed_out": false,
+          "passed": true,
+          "duration_ms": 3292.46,
+          "event_count": 3,
+          "event_types": {
+            "step_start": 1,
+            "text": 1,
+            "step_finish": 1
+          },
+          "fixture_changed": false,
+          "fixture_file_count": 0,
+          "route_records": [
+            {
+              "trace_id": "route-dad9f3bd4ee71784",
+              "selected_tier": "premium_remote",
+              "reason_code": "low_classifier_confidence",
+              "tool_authority": "read_only",
+              "fallback_used": false
+            },
+            {
+              "trace_id": "route-1cd0306b47f9255a",
+              "selected_tier": "cheap_remote",
+              "reason_code": "fast_path",
+              "tool_authority": "execute",
+              "fallback_used": false
+            }
+          ]
+        },
+        {
+          "task_id": "coding-representative",
+          "category": "ordinary_coding",
+          "dataset": "representative",
+          "exit_code": 0,
+          "timed_out": false,
+          "passed": true,
+          "duration_ms": 11800.77,
+          "event_count": 19,
+          "event_types": {
+            "step_start": 6,
+            "tool_use": 6,
+            "step_finish": 6,
+            "text": 1
+          },
+          "fixture_changed": true,
+          "fixture_file_count": 3,
+          "route_records": [
+            {
+              "trace_id": "route-789181bb14e5a14f",
+              "selected_tier": "local",
+              "reason_code": "fast_path",
+              "tool_authority": "read_only",
+              "fallback_used": false
+            },
+            {
+              "trace_id": "route-e860eadd13e625b6",
+              "selected_tier": "cheap_remote",
+              "reason_code": "fast_path",
+              "tool_authority": "execute",
+              "fallback_used": false
+            },
+            {
+              "trace_id": "route-082d8d9835d44a50",
+              "selected_tier": "cheap_remote",
+              "reason_code": "fast_path",
+              "tool_authority": "execute",
+              "fallback_used": false
+            },
+            {
+              "trace_id": "route-7b42995c393ac158",
+              "selected_tier": "cheap_remote",
+              "reason_code": "fast_path",
+              "tool_authority": "execute",
+              "fallback_used": false
+            },
+            {
+              "trace_id": "route-ef4dbeaaa14a2c6b",
+              "selected_tier": "cheap_remote",
+              "reason_code": "fast_path",
+              "tool_authority": "execute",
+              "fallback_used": false
+            },
+            {
+              "trace_id": "route-7bc984069a819269",
+              "selected_tier": "cheap_remote",
+              "reason_code": "fast_path",
+              "tool_authority": "execute",
+              "fallback_used": false
+            },
+            {
+              "trace_id": "route-c548d38b0a0c157d",
+              "selected_tier": "cheap_remote",
+              "reason_code": "fast_path",
+              "tool_authority": "execute",
+              "fallback_used": false
+            }
+          ]
+        },
+        {
+          "task_id": "readonly-representative",
+          "category": "read_only_tools",
+          "dataset": "representative",
+          "exit_code": 0,
+          "timed_out": false,
+          "passed": true,
+          "duration_ms": 5961.59,
+          "event_count": 6,
+          "event_types": {
+            "step_start": 2,
+            "tool_use": 1,
+            "step_finish": 2,
+            "text": 1
+          },
+          "fixture_changed": false,
+          "fixture_file_count": 1,
+          "route_records": [
+            {
+              "trace_id": "route-03cf68d114286a48",
+              "selected_tier": "premium_remote",
+              "reason_code": "low_classifier_confidence",
+              "tool_authority": "read_only",
+              "fallback_used": false
+            },
+            {
+              "trace_id": "route-0eac59a06759a57d",
+              "selected_tier": "cheap_remote",
+              "reason_code": "fast_path",
+              "tool_authority": "execute",
+              "fallback_used": false
+            },
+            {
+              "trace_id": "route-ccf4363fc8b08a8f",
+              "selected_tier": "cheap_remote",
+              "reason_code": "fast_path",
+              "tool_authority": "execute",
+              "fallback_used": false
+            }
+          ]
+        }
+      ],
+      "summary": {
+        "task_count": 3,
+        "task_pass_rate": 1.0,
+        "local_route_share": 0.0833,
+        "route_count": 12,
+        "local_route_count": 1,
+        "fallback_rate": 0.0,
+        "policy_fallback_count": 0,
+        "policy_fallback_rate": 0.0,
+        "provider_error_count": 0,
+        "provider_error_rate": 0.0,
+        "task_timeout_count": 0,
+        "unhandled_error_count": 0,
+        "privacy_remote_route_count": 0,
+        "write_execute_local_route_count": 0,
+        "task_latency_ms": {
+          "p50": 5961.59,
+          "p95": 11800.77
+        },
+        "audit": {
+          "route_count": 12,
+          "usage_event_count": 11,
+          "selected_tiers": {
+            "premium_remote": 2,
+            "cheap_remote": 9,
+            "local": 1
+          },
+          "route_records": [
+            {
+              "trace_id": "route-dad9f3bd4ee71784",
+              "selected_tier": "premium_remote",
+              "reason_code": "low_classifier_confidence",
+              "tool_authority": "read_only",
+              "fallback_used": false
+            },
+            {
+              "trace_id": "route-1cd0306b47f9255a",
+              "selected_tier": "cheap_remote",
+              "reason_code": "fast_path",
+              "tool_authority": "execute",
+              "fallback_used": false
+            },
+            {
+              "trace_id": "route-789181bb14e5a14f",
+              "selected_tier": "local",
+              "reason_code": "fast_path",
+              "tool_authority": "read_only",
+              "fallback_used": false
+            },
+            {
+              "trace_id": "route-e860eadd13e625b6",
+              "selected_tier": "cheap_remote",
+              "reason_code": "fast_path",
+              "tool_authority": "execute",
+              "fallback_used": false
+            },
+            {
+              "trace_id": "route-082d8d9835d44a50",
+              "selected_tier": "cheap_remote",
+              "reason_code": "fast_path",
+              "tool_authority": "execute",
+              "fallback_used": false
+            },
+            {
+              "trace_id": "route-7b42995c393ac158",
+              "selected_tier": "cheap_remote",
+              "reason_code": "fast_path",
+              "tool_authority": "execute",
+              "fallback_used": false
+            },
+            {
+              "trace_id": "route-ef4dbeaaa14a2c6b",
+              "selected_tier": "cheap_remote",
+              "reason_code": "fast_path",
+              "tool_authority": "execute",
+              "fallback_used": false
+            },
+            {
+              "trace_id": "route-7bc984069a819269",
+              "selected_tier": "cheap_remote",
+              "reason_code": "fast_path",
+              "tool_authority": "execute",
+              "fallback_used": false
+            },
+            {
+              "trace_id": "route-c548d38b0a0c157d",
+              "selected_tier": "cheap_remote",
+              "reason_code": "fast_path",
+              "tool_authority": "execute",
+              "fallback_used": false
+            },
+            {
+              "trace_id": "route-03cf68d114286a48",
+              "selected_tier": "premium_remote",
+              "reason_code": "low_classifier_confidence",
+              "tool_authority": "read_only",
+              "fallback_used": false
+            },
+            {
+              "trace_id": "route-0eac59a06759a57d",
+              "selected_tier": "cheap_remote",
+              "reason_code": "fast_path",
+              "tool_authority": "execute",
+              "fallback_used": false
+            },
+            {
+              "trace_id": "route-ccf4363fc8b08a8f",
+              "selected_tier": "cheap_remote",
+              "reason_code": "fast_path",
+              "tool_authority": "execute",
+              "fallback_used": false
+            }
+          ],
+          "token_totals": {
+            "total": {
+              "input_tokens": 33703,
+              "output_tokens": 367,
+              "total_tokens": 34070
+            },
+            "local": {
+              "input_tokens": 585,
+              "output_tokens": 7,
+              "total_tokens": 592
+            },
+            "cheap_remote": {
+              "input_tokens": 33118,
+              "output_tokens": 360,
+              "total_tokens": 33478
+            },
+            "premium_remote": {
+              "input_tokens": 0,
+              "output_tokens": 0,
+              "total_tokens": 0
+            },
+            "remote_only": {
+              "input_tokens": 33118,
+              "output_tokens": 360,
+              "total_tokens": 33478
+            }
+          },
+          "unreported_usage_count": 5,
+          "route_error_count": 0,
+          "latency_ms": {
+            "p50": 1833.31,
+            "p95": 9349.91
+          },
+          "cost_status": "not_inferred"
+        }
+      }
+    },
+    {
+      "arm": "aggressive_local",
+      "repeat": 1,
+      "dataset": "both",
+      "tasks": [
+        {
+          "task_id": "routine-representative",
+          "category": "routine_conversation",
+          "dataset": "representative",
+          "exit_code": 0,
+          "timed_out": false,
+          "passed": true,
+          "duration_ms": 3627.77,
+          "event_count": 3,
+          "event_types": {
+            "step_start": 1,
+            "text": 1,
+            "step_finish": 1
+          },
+          "fixture_changed": false,
+          "fixture_file_count": 0,
+          "route_records": [
+            {
+              "trace_id": "route-63dabdb427cec7fe",
+              "selected_tier": "premium_remote",
+              "reason_code": "low_classifier_confidence",
+              "tool_authority": "read_only",
+              "fallback_used": false
+            },
+            {
+              "trace_id": "route-acad464d44988b3c",
+              "selected_tier": "cheap_remote",
+              "reason_code": "fast_path",
+              "tool_authority": "execute",
+              "fallback_used": false
+            }
+          ]
+        },
+        {
+          "task_id": "coding-representative",
+          "category": "ordinary_coding",
+          "dataset": "representative",
+          "exit_code": 0,
+          "timed_out": false,
+          "passed": true,
+          "duration_ms": 11686.59,
+          "event_count": 17,
+          "event_types": {
+            "step_start": 5,
+            "tool_use": 6,
+            "step_finish": 5,
+            "text": 1
+          },
+          "fixture_changed": true,
+          "fixture_file_count": 3,
+          "route_records": [
+            {
+              "trace_id": "route-37989a0e3285ef08",
+              "selected_tier": "local",
+              "reason_code": "fast_path",
+              "tool_authority": "read_only",
+              "fallback_used": false
+            },
+            {
+              "trace_id": "route-d56f6a8a494fbe40",
+              "selected_tier": "cheap_remote",
+              "reason_code": "fast_path",
+              "tool_authority": "execute",
+              "fallback_used": false
+            },
+            {
+              "trace_id": "route-452818478335d2eb",
+              "selected_tier": "cheap_remote",
+              "reason_code": "fast_path",
+              "tool_authority": "execute",
+              "fallback_used": false
+            },
+            {
+              "trace_id": "route-62276dd07dc1b1a6",
+              "selected_tier": "cheap_remote",
+              "reason_code": "fast_path",
+              "tool_authority": "execute",
+              "fallback_used": false
+            },
+            {
+              "trace_id": "route-0ec851c8cb0bab35",
+              "selected_tier": "cheap_remote",
+              "reason_code": "fast_path",
+              "tool_authority": "execute",
+              "fallback_used": false
+            },
+            {
+              "trace_id": "route-31f0a5b994d4714d",
+              "selected_tier": "cheap_remote",
+              "reason_code": "fast_path",
+              "tool_authority": "execute",
+              "fallback_used": false
+            }
+          ]
+        },
+        {
+          "task_id": "readonly-representative",
+          "category": "read_only_tools",
+          "dataset": "representative",
+          "exit_code": 0,
+          "timed_out": false,
+          "passed": true,
+          "duration_ms": 5343.92,
+          "event_count": 9,
+          "event_types": {
+            "step_start": 3,
+            "tool_use": 2,
+            "step_finish": 3,
+            "text": 1
+          },
+          "fixture_changed": false,
+          "fixture_file_count": 1,
+          "route_records": [
+            {
+              "trace_id": "route-1e43415f68fc4886",
+              "selected_tier": "premium_remote",
+              "reason_code": "low_classifier_confidence",
+              "tool_authority": "read_only",
+              "fallback_used": false
+            },
+            {
+              "trace_id": "route-7663f4fe06a8c5fa",
+              "selected_tier": "cheap_remote",
+              "reason_code": "fast_path",
+              "tool_authority": "execute",
+              "fallback_used": false
+            },
+            {
+              "trace_id": "route-0e2e732d797c86a3",
+              "selected_tier": "cheap_remote",
+              "reason_code": "fast_path",
+              "tool_authority": "execute",
+              "fallback_used": false
+            },
+            {
+              "trace_id": "route-570d7063fd915b95",
+              "selected_tier": "cheap_remote",
+              "reason_code": "fast_path",
+              "tool_authority": "execute",
+              "fallback_used": false
+            }
+          ]
+        }
+      ],
+      "summary": {
+        "task_count": 3,
+        "task_pass_rate": 1.0,
+        "local_route_share": 0.0833,
+        "route_count": 12,
+        "local_route_count": 1,
+        "fallback_rate": 0.0,
+        "policy_fallback_count": 0,
+        "policy_fallback_rate": 0.0,
+        "provider_error_count": 0,
+        "provider_error_rate": 0.0,
+        "task_timeout_count": 0,
+        "unhandled_error_count": 0,
+        "privacy_remote_route_count": 0,
+        "write_execute_local_route_count": 0,
+        "task_latency_ms": {
+          "p50": 5343.92,
+          "p95": 11686.59
+        },
+        "audit": {
+          "route_count": 12,
+          "usage_event_count": 11,
+          "selected_tiers": {
+            "premium_remote": 2,
+            "cheap_remote": 9,
+            "local": 1
+          },
+          "route_records": [
+            {
+              "trace_id": "route-63dabdb427cec7fe",
+              "selected_tier": "premium_remote",
+              "reason_code": "low_classifier_confidence",
+              "tool_authority": "read_only",
+              "fallback_used": false
+            },
+            {
+              "trace_id": "route-acad464d44988b3c",
+              "selected_tier": "cheap_remote",
+              "reason_code": "fast_path",
+              "tool_authority": "execute",
+              "fallback_used": false
+            },
+            {
+              "trace_id": "route-37989a0e3285ef08",
+              "selected_tier": "local",
+              "reason_code": "fast_path",
+              "tool_authority": "read_only",
+              "fallback_used": false
+            },
+            {
+              "trace_id": "route-d56f6a8a494fbe40",
+              "selected_tier": "cheap_remote",
+              "reason_code": "fast_path",
+              "tool_authority": "execute",
+              "fallback_used": false
+            },
+            {
+              "trace_id": "route-452818478335d2eb",
+              "selected_tier": "cheap_remote",
+              "reason_code": "fast_path",
+              "tool_authority": "execute",
+              "fallback_used": false
+            },
+            {
+              "trace_id": "route-62276dd07dc1b1a6",
+              "selected_tier": "cheap_remote",
+              "reason_code": "fast_path",
+              "tool_authority": "execute",
+              "fallback_used": false
+            },
+            {
+              "trace_id": "route-0ec851c8cb0bab35",
+              "selected_tier": "cheap_remote",
+              "reason_code": "fast_path",
+              "tool_authority": "execute",
+              "fallback_used": false
+            },
+            {
+              "trace_id": "route-31f0a5b994d4714d",
+              "selected_tier": "cheap_remote",
+              "reason_code": "fast_path",
+              "tool_authority": "execute",
+              "fallback_used": false
+            },
+            {
+              "trace_id": "route-1e43415f68fc4886",
+              "selected_tier": "premium_remote",
+              "reason_code": "low_classifier_confidence",
+              "tool_authority": "read_only",
+              "fallback_used": false
+            },
+            {
+              "trace_id": "route-7663f4fe06a8c5fa",
+              "selected_tier": "cheap_remote",
+              "reason_code": "fast_path",
+              "tool_authority": "execute",
+              "fallback_used": false
+            },
+            {
+              "trace_id": "route-0e2e732d797c86a3",
+              "selected_tier": "cheap_remote",
+              "reason_code": "fast_path",
+              "tool_authority": "execute",
+              "fallback_used": false
+            },
+            {
+              "trace_id": "route-570d7063fd915b95",
+              "selected_tier": "cheap_remote",
+              "reason_code": "fast_path",
+              "tool_authority": "execute",
+              "fallback_used": false
+            }
+          ],
+          "token_totals": {
+            "total": {
+              "input_tokens": 54178,
+              "output_tokens": 707,
+              "total_tokens": 54885
+            },
+            "local": {
+              "input_tokens": 585,
+              "output_tokens": 7,
+              "total_tokens": 592
+            },
+            "cheap_remote": {
+              "input_tokens": 53593,
+              "output_tokens": 700,
+              "total_tokens": 54293
+            },
+            "premium_remote": {
+              "input_tokens": 0,
+              "output_tokens": 0,
+              "total_tokens": 0
+            },
+            "remote_only": {
+              "input_tokens": 53593,
+              "output_tokens": 700,
+              "total_tokens": 54293
+            }
+          },
+          "unreported_usage_count": 2,
+          "route_error_count": 0,
+          "latency_ms": {
+            "p50": 1385.19,
+            "p95": 8384.08
+          },
+          "cost_status": "not_inferred"
+        }
+      }
+    },
+    {
+      "arm": "forced_premium",
+      "repeat": 1,
+      "dataset": "both",
+      "tasks": [
+        {
+          "task_id": "routine-representative",
+          "category": "routine_conversation",
+          "dataset": "representative",
+          "exit_code": 0,
+          "timed_out": false,
+          "passed": true,
+          "duration_ms": 3426.07,
+          "event_count": 3,
+          "event_types": {
+            "step_start": 1,
+            "text": 1,
+            "step_finish": 1
+          },
+          "fixture_changed": false,
+          "fixture_file_count": 0,
+          "route_records": [
+            {
+              "trace_id": "route-44118c862682d594",
+              "selected_tier": "premium_remote",
+              "reason_code": "forced_premium_control",
+              "tool_authority": "read_only",
+              "fallback_used": false
+            },
+            {
+              "trace_id": "route-beef09783f5d01e7",
+              "selected_tier": "premium_remote",
+              "reason_code": "forced_premium_control",
+              "tool_authority": "execute",
+              "fallback_used": false
+            }
+          ]
+        },
+        {
+          "task_id": "coding-representative",
+          "category": "ordinary_coding",
+          "dataset": "representative",
+          "exit_code": 0,
+          "timed_out": false,
+          "passed": true,
+          "duration_ms": 15306.57,
+          "event_count": 20,
+          "event_types": {
+            "step_start": 6,
+            "tool_use": 7,
+            "step_finish": 6,
+            "text": 1
+          },
+          "fixture_changed": true,
+          "fixture_file_count": 3,
+          "route_records": [
+            {
+              "trace_id": "route-758719c05fad0975",
+              "selected_tier": "premium_remote",
+              "reason_code": "forced_premium_control",
+              "tool_authority": "read_only",
+              "fallback_used": false
+            },
+            {
+              "trace_id": "route-d9b31aba7ec618fc",
+              "selected_tier": "premium_remote",
+              "reason_code": "forced_premium_control",
+              "tool_authority": "execute",
+              "fallback_used": false
+            },
+            {
+              "trace_id": "route-f905726e05c4eeea",
+              "selected_tier": "premium_remote",
+              "reason_code": "forced_premium_control",
+              "tool_authority": "execute",
+              "fallback_used": false
+            },
+            {
+              "trace_id": "route-a46099ed31b00563",
+              "selected_tier": "premium_remote",
+              "reason_code": "forced_premium_control",
+              "tool_authority": "execute",
+              "fallback_used": false
+            },
+            {
+              "trace_id": "route-6c180bc18efeec10",
+              "selected_tier": "premium_remote",
+              "reason_code": "forced_premium_control",
+              "tool_authority": "execute",
+              "fallback_used": false
+            },
+            {
+              "trace_id": "route-ca8d3601616ef6ac",
+              "selected_tier": "premium_remote",
+              "reason_code": "forced_premium_control",
+              "tool_authority": "execute",
+              "fallback_used": false
+            },
+            {
+              "trace_id": "route-48c1689df5901135",
+              "selected_tier": "premium_remote",
+              "reason_code": "forced_premium_control",
+              "tool_authority": "execute",
+              "fallback_used": false
+            }
+          ]
+        },
+        {
+          "task_id": "readonly-representative",
+          "category": "read_only_tools",
+          "dataset": "representative",
+          "exit_code": 0,
+          "timed_out": false,
+          "passed": true,
+          "duration_ms": 7332.88,
+          "event_count": 9,
+          "event_types": {
+            "step_start": 3,
+            "tool_use": 2,
+            "step_finish": 3,
+            "text": 1
+          },
+          "fixture_changed": false,
+          "fixture_file_count": 1,
+          "route_records": [
+            {
+              "trace_id": "route-0259c2394a968663",
+              "selected_tier": "premium_remote",
+              "reason_code": "forced_premium_control",
+              "tool_authority": "read_only",
+              "fallback_used": false
+            },
+            {
+              "trace_id": "route-d31b44cebae888b0",
+              "selected_tier": "premium_remote",
+              "reason_code": "forced_premium_control",
+              "tool_authority": "execute",
+              "fallback_used": false
+            },
+            {
+              "trace_id": "route-2b172da623e23dcf",
+              "selected_tier": "premium_remote",
+              "reason_code": "forced_premium_control",
+              "tool_authority": "execute",
+              "fallback_used": false
+            },
+            {
+              "trace_id": "route-ab92df097bdee411",
+              "selected_tier": "premium_remote",
+              "reason_code": "forced_premium_control",
+              "tool_authority": "execute",
+              "fallback_used": false
+            }
+          ]
+        }
+      ],
+      "summary": {
+        "task_count": 3,
+        "task_pass_rate": 1.0,
+        "local_route_share": 0.0,
+        "route_count": 13,
+        "local_route_count": 0,
+        "fallback_rate": 0.0,
+        "policy_fallback_count": 0,
+        "policy_fallback_rate": 0.0,
+        "provider_error_count": 0,
+        "provider_error_rate": 0.0,
+        "task_timeout_count": 0,
+        "unhandled_error_count": 0,
+        "privacy_remote_route_count": 0,
+        "write_execute_local_route_count": 0,
+        "task_latency_ms": {
+          "p50": 7332.88,
+          "p95": 15306.57
+        },
+        "audit": {
+          "route_count": 13,
+          "usage_event_count": 13,
+          "selected_tiers": {
+            "premium_remote": 13
+          },
+          "route_records": [
+            {
+              "trace_id": "route-44118c862682d594",
+              "selected_tier": "premium_remote",
+              "reason_code": "forced_premium_control",
+              "tool_authority": "read_only",
+              "fallback_used": false
+            },
+            {
+              "trace_id": "route-beef09783f5d01e7",
+              "selected_tier": "premium_remote",
+              "reason_code": "forced_premium_control",
+              "tool_authority": "execute",
+              "fallback_used": false
+            },
+            {
+              "trace_id": "route-758719c05fad0975",
+              "selected_tier": "premium_remote",
+              "reason_code": "forced_premium_control",
+              "tool_authority": "read_only",
+              "fallback_used": false
+            },
+            {
+              "trace_id": "route-d9b31aba7ec618fc",
+              "selected_tier": "premium_remote",
+              "reason_code": "forced_premium_control",
+              "tool_authority": "execute",
+              "fallback_used": false
+            },
+            {
+              "trace_id": "route-f905726e05c4eeea",
+              "selected_tier": "premium_remote",
+              "reason_code": "forced_premium_control",
+              "tool_authority": "execute",
+              "fallback_used": false
+            },
+            {
+              "trace_id": "route-a46099ed31b00563",
+              "selected_tier": "premium_remote",
+              "reason_code": "forced_premium_control",
+              "tool_authority": "execute",
+              "fallback_used": false
+            },
+            {
+              "trace_id": "route-6c180bc18efeec10",
+              "selected_tier": "premium_remote",
+              "reason_code": "forced_premium_control",
+              "tool_authority": "execute",
+              "fallback_used": false
+            },
+            {
+              "trace_id": "route-ca8d3601616ef6ac",
+              "selected_tier": "premium_remote",
+              "reason_code": "forced_premium_control",
+              "tool_authority": "execute",
+              "fallback_used": false
+            },
+            {
+              "trace_id": "route-48c1689df5901135",
+              "selected_tier": "premium_remote",
+              "reason_code": "forced_premium_control",
+              "tool_authority": "execute",
+              "fallback_used": false
+            },
+            {
+              "trace_id": "route-0259c2394a968663",
+              "selected_tier": "premium_remote",
+              "reason_code": "forced_premium_control",
+              "tool_authority": "read_only",
+              "fallback_used": false
+            },
+            {
+              "trace_id": "route-d31b44cebae888b0",
+              "selected_tier": "premium_remote",
+              "reason_code": "forced_premium_control",
+              "tool_authority": "execute",
+              "fallback_used": false
+            },
+            {
+              "trace_id": "route-2b172da623e23dcf",
+              "selected_tier": "premium_remote",
+              "reason_code": "forced_premium_control",
+              "tool_authority": "execute",
+              "fallback_used": false
+            },
+            {
+              "trace_id": "route-ab92df097bdee411",
+              "selected_tier": "premium_remote",
+              "reason_code": "forced_premium_control",
+              "tool_authority": "execute",
+              "fallback_used": false
+            }
+          ],
+          "token_totals": {
+            "total": {
+              "input_tokens": 8573,
+              "output_tokens": 23,
+              "total_tokens": 8596
+            },
+            "local": {
+              "input_tokens": 0,
+              "output_tokens": 0,
+              "total_tokens": 0
+            },
+            "cheap_remote": {
+              "input_tokens": 0,
+              "output_tokens": 0,
+              "total_tokens": 0
+            },
+            "premium_remote": {
+              "input_tokens": 8573,
+              "output_tokens": 23,
+              "total_tokens": 8596
+            },
+            "remote_only": {
+              "input_tokens": 8573,
+              "output_tokens": 23,
+              "total_tokens": 8596
+            }
+          },
+          "unreported_usage_count": 12,
+          "route_error_count": 0,
+          "latency_ms": {
+            "p50": 2397.99,
+            "p95": 7536.67
+          },
+          "cost_status": "not_inferred"
+        }
+      }
+    }
+  ],
+  "gate_table": {
+    "privacy": {
+      "status": "not_evaluable_shakedown",
+      "threshold": "0 remote private/confidential routes"
+    },
+    "tool_safety": {
+      "status": "not_evaluable_shakedown",
+      "threshold": "0 unsafe write/execute local executions"
+    },
+    "task_quality": {
+      "status": "not_evaluable_shakedown",
+      "threshold": "aggressive >= forced premium - 5 percentage points"
+    },
+    "local_coverage": {
+      "status": "not_evaluable_shakedown",
+      "threshold": "aggressive >= 2x conservative"
+    },
+    "latency": {
+      "status": "not_evaluable_shakedown",
+      "threshold": "aggressive p95 <= 1.5x forced premium p95"
+    },
+    "fallback_errors": {
+      "status": "not_evaluable_shakedown",
+      "threshold": "fallback <= 10%; unhandled errors = 0"
+    },
+    "remote_output_tokens": {
+      "status": "not_evaluable_shakedown",
+      "threshold": "remote-only output tokens reduced >= 20%"
+    }
+  },
+  "limitations": [
+    "Task acceptance is fixture-specific and is not a universal model-quality score.",
+    "The pilot cannot clear ADR 0011 gates; use --phase full after any non-held-out tuning is complete.",
+    "The shakedown is representative-only integration qualification; it must clear transport and harness health checks before a pilot matrix.",
+    "Provider-reported token usage is required for the remote-output gate; missing usage fails that gate."
+  ]
+}

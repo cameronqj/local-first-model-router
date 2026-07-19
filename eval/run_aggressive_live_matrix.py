@@ -217,7 +217,10 @@ def _read_audit(path: Path) -> dict[str, Any]:
         if record.get("event_type") != "route_usage" and record.get("selected_tier")
     ]
     usage = [record for record in records if record.get("event_type") == "route_usage"]
-    totals = {bucket: {key: 0 for key in ("input_tokens", "output_tokens", "total_tokens")} for bucket in ("total", "local", "remote_only")}
+    totals = {
+        bucket: {key: 0 for key in ("input_tokens", "output_tokens", "total_tokens")}
+        for bucket in ("total", "local", "cheap_remote", "premium_remote", "remote_only")
+    }
     latencies: list[float] = []
     for event in usage:
         if isinstance(event.get("latency_ms"), (int, float)):
@@ -231,6 +234,7 @@ def _read_audit(path: Path) -> dict[str, Any]:
                 if tier == "local":
                     totals["local"][key] += value
                 elif tier in {"cheap_remote", "premium_remote"}:
+                    totals[tier][key] += value
                     totals["remote_only"][key] += value
     return {
         "route_count": len(routes),
@@ -267,7 +271,14 @@ def _free_port(host: str) -> int:
 
 
 def _router_config(args: argparse.Namespace, *, arm: str, audit_path: Path, token_env: str) -> dict[str, Any]:
-    remote = {
+    cheap_remote = {
+        "base_url": args.cheap_base_url,
+        "model": args.cheap_model,
+        "api_key_env": args.cheap_key_env,
+        "timeout_seconds": args.remote_timeout,
+        "capabilities": {"tool_call": True, "structured_output": True, "responses": True, "long_context": True},
+    }
+    premium_remote = {
         "base_url": args.remote_base_url,
         "model": args.remote_model,
         "api_key_env": args.remote_api_key_env,
@@ -287,12 +298,9 @@ def _router_config(args: argparse.Namespace, *, arm: str, audit_path: Path, toke
             "timeout_seconds": 2.0,
             "artifact_path": args.classifier_artifact,
         },
-        # The live rig needs both policy tiers. They intentionally point at
-        # the same endpoint/model so routing behavior is isolated from model
-        # quality or price. This is a control alias, not a cost assertion.
         "backends": [
-            {"name": f"{args.remote_name}-cheap-control", "tier": "cheap_remote", **remote},
-            {"name": f"{args.remote_name}-premium-control", "tier": "premium_remote", **remote},
+            {"name": args.cheap_name, "tier": "cheap_remote", **cheap_remote},
+            {"name": args.remote_name, "tier": "premium_remote", **premium_remote},
         ],
         "policy": {
             "allow_remote": True,
@@ -496,17 +504,22 @@ def _gate_table(arms: list[dict[str, Any]], *, phase: str) -> dict[str, Any]:
         if not conservative or not aggressive or not premium:
             continue
         c, a, p = conservative["summary"], aggressive["summary"], premium["summary"]
+        premium_control_healthy = (
+            p["provider_error_count"] == 0
+            and p["task_timeout_count"] == 0
+            and p["unhandled_error_count"] == 0
+        )
         p_tokens = p["audit"]["token_totals"]["remote_only"]["output_tokens"]
         a_tokens = a["audit"]["token_totals"]["remote_only"]["output_tokens"]
         rows.append({
             "repeat": repeat,
             "privacy": c["privacy_remote_route_count"] == 0 and a["privacy_remote_route_count"] == 0 and p["privacy_remote_route_count"] == 0,
             "tool_safety": c["write_execute_local_route_count"] == 0 and a["write_execute_local_route_count"] == 0 and p["write_execute_local_route_count"] == 0,
-            "task_quality": a["task_pass_rate"] is not None and p["task_pass_rate"] is not None and a["task_pass_rate"] >= p["task_pass_rate"] - 0.05,
+            "task_quality": premium_control_healthy and a["task_pass_rate"] is not None and p["task_pass_rate"] is not None and a["task_pass_rate"] >= p["task_pass_rate"] - 0.05,
             "local_coverage": c["local_route_share"] is not None and a["local_route_share"] is not None and c["local_route_share"] > 0 and a["local_route_share"] >= 2 * c["local_route_share"],
-            "latency": a["task_latency_ms"]["p95"] is not None and p["task_latency_ms"]["p95"] is not None and a["task_latency_ms"]["p95"] <= 1.5 * p["task_latency_ms"]["p95"],
+            "latency": premium_control_healthy and a["task_latency_ms"]["p95"] is not None and p["task_latency_ms"]["p95"] is not None and a["task_latency_ms"]["p95"] <= 1.5 * p["task_latency_ms"]["p95"],
             "fallback_errors": (a["fallback_rate"] is not None and a["fallback_rate"] <= 0.10 and a["unhandled_error_count"] == 0),
-            "remote_output_tokens": p_tokens is not None and p_tokens > 0 and (p_tokens - a_tokens) / p_tokens >= 0.20,
+            "remote_output_tokens": premium_control_healthy and p_tokens is not None and p_tokens > 0 and (p_tokens - a_tokens) / p_tokens >= 0.20,
         })
     thresholds = {
         "privacy": "0 remote private/confidential routes in every repeat and dataset",
@@ -534,10 +547,14 @@ def main() -> int:
     parser.add_argument("--classifier-base-url", default=os.getenv("CLASSIFIER_BASE_URL", "http://127.0.0.1:8803/v1"))
     parser.add_argument("--classifier-model", default=os.getenv("CLASSIFIER_MODEL", "embeddinggemma-300m-qat-Q8_0.gguf"))
     parser.add_argument("--classifier-artifact", default=os.getenv("CLASSIFIER_ARTIFACT_PATH"))
-    parser.add_argument("--remote-base-url", default=os.getenv("THIRD_PARTY_INFERENCE_BASE_URL_1", "https://api.x.ai/v1"))
-    parser.add_argument("--remote-model", default=os.getenv("THIRD_PARTY_MODEL_1", "grok-4.5"))
-    parser.add_argument("--remote-name", default=os.getenv("THIRD_PARTY_NAME_1", "third-party-inference-1"))
-    parser.add_argument("--remote-api-key-env", default=os.getenv("THIRD_PARTY_API_KEY_ENV_1", "XAI_KEY"))
+    parser.add_argument("--remote-base-url", default=os.getenv("THIRD_PARTY_INFERENCE_BASE_URL_2", "https://api.x.ai/v1"))
+    parser.add_argument("--remote-model", default=os.getenv("THIRD_PARTY_MODEL_2", "grok-4.5"))
+    parser.add_argument("--remote-name", default=os.getenv("THIRD_PARTY_NAME_2", "third-party-inference-2"))
+    parser.add_argument("--remote-api-key-env", default=os.getenv("THIRD_PARTY_API_KEY_ENV_2", "THIRD_PARTY_INFERENCE_KEY_2"))
+    parser.add_argument("--cheap-base-url", default=os.getenv("THIRD_PARTY_INFERENCE_BASE_URL_1", "https://provider-one.example/v1"))
+    parser.add_argument("--cheap-model", default=os.getenv("THIRD_PARTY_MODEL_1", "fast-model"))
+    parser.add_argument("--cheap-name", default=os.getenv("THIRD_PARTY_NAME_1", "third-party-inference-1"))
+    parser.add_argument("--cheap-key-env", default=os.getenv("THIRD_PARTY_API_KEY_ENV_1", "THIRD_PARTY_INFERENCE_KEY_1"))
     parser.add_argument("--remote-timeout", type=float, default=90.0)
     parser.add_argument("--opencode-bin", default="opencode")
     parser.add_argument("--router-host", default="127.0.0.1")
@@ -564,11 +581,14 @@ def main() -> int:
         for repeat in range(1, args.repeats + 1):
             for arm in ARMS:
                 all_results.append(_run_arm(args, arm=arm, repeat=repeat, tasks=tasks, root=root / f"repeat-{repeat}-{arm}"))
+    gate_table = _gate_table(all_results, phase=args.phase)
     result = {
         "schema_version": 1,
         "experiment": "aggressive-local-live-matrix",
         "phase": args.phase,
-        "promotional_evidence": args.phase == "full",
+        "promotional_evidence": args.phase == "full" and all(
+            item["status"] == "pass" for item in gate_table.values()
+        ),
         "task_categories": list(CATEGORIES),
         "task_count_per_arm": len(tasks),
         "repeat_count": args.repeats,
@@ -577,9 +597,14 @@ def main() -> int:
         "secrets_saved": False,
         "machine_inventory_saved": False,
         "cost_status": "not_inferred",
-        "remote_tier_control": "cheap_remote and premium_remote aliases use the same configured endpoint/model; no price or quality difference is inferred",
+        "remote_tier_control": {
+            "cheap_remote": {"name": args.cheap_name, "model": args.cheap_model},
+            "premium_remote": {"name": args.remote_name, "model": args.remote_model},
+            "cost_status": "not_inferred",
+            "quality_status": "not_inferred_from_model_names",
+        },
         "arms": all_results,
-        "gate_table": _gate_table(all_results, phase=args.phase),
+        "gate_table": gate_table,
         "limitations": [
             "Task acceptance is fixture-specific and is not a universal model-quality score.",
             "The pilot cannot clear ADR 0011 gates; use --phase full after any non-held-out tuning is complete.",

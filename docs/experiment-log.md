@@ -562,3 +562,84 @@ with a 90-second task timeout. Held-out fixtures were not touched:
 The shakedown qualifies the transport/harness rig for a future pilot matrix;
 it does not clear any ADR 0011 promotion gate. Its redacted artifact is
 [`eval/results/opencode-go-shakedown-2026-07-19.json`](../eval/results/opencode-go-shakedown-2026-07-19.json).
+
+## 2026-07-19 — Two-model remote-tier shakedown did not qualify
+
+The runner was changed to accept distinct remote configurations and to report
+separate local, `cheap_remote`, `premium_remote`, and combined `remote_only`
+token buckets. The attempted topology used OpenCode Go's actual model IDs:
+`kimi-k2.7-code` for `cheap_remote` and `kimi-k3` for `premium_remote`. The
+same Go endpoint and environment-only `OPENCODE_KEY` were used for both; no
+quality or cost difference is inferred from the model names.
+
+The topology was exercised correctly. Conservative and aggressive-local each
+completed 3/3 representative tasks with zero policy fallback, provider
+errors, timeouts, and unhandled errors. Their audit records selected the cheap
+model for tool-use turns. Forced-premium selected `kimi-k3` for every route,
+but its coding task timed out at the 90-second shakedown limit, yielding 2/3
+tasks and one unhandled timeout. Direct probes of `kimi-k3` also intermittently
+returned HTTP 400 `Upstream request failed`, while another direct request
+completed. This is an upstream availability/latency blocker, not evidence of
+misrouting.
+
+Because the forced-premium control is not reliable, the ADR 0011 scored matrix
+was not run. Conservative remains the default, aggressive-local remains
+opt-in, and all quality/coverage/token conclusions remain open. The redacted
+qualification artifact is
+[`eval/results/opencode-go-two-tier-shakedown-2026-07-19.json`](../eval/results/opencode-go-two-tier-shakedown-2026-07-19.json).
+
+## 2026-07-19 — Two-tier scored matrix with DeepSeek Flash premium control
+
+The requested `deepdesk-4-flash` model ID was rejected by OpenCode Go as
+unsupported. The endpoint listed and accepted `deepseek-v4-flash`, so the
+scored run used that available model as `premium_remote`; `kimi-k2.7-code`
+remained `cheap_remote`. The substitution is recorded rather than silently
+renaming a model. The topology was fixed across all three arms and all three
+repeats.
+
+The two-model shakedown was green before this run: 9/9 representative tasks,
+zero policy fallback, provider errors, timeouts, and unhandled errors, with
+cheap tool-use routes and premium planning routes observed.
+
+The full run completed 126 tasks, but it did not clear promotion gates. The
+forced-premium control completed repeat 1 at 92.9%, then collapsed to 7.1%
+with 13 timeouts/unhandled errors in both repeats 2 and 3. This invalidates
+those premium-baseline comparisons even though the runner's mechanical quality
+comparison can still produce a number. The artifact is explicitly marked
+`promotional_evidence: false`.
+
+| Arm | Repeat 1 pass | Repeat 2 pass | Repeat 3 pass | Local route share |
+| --- | ---: | ---: | ---: | --- |
+| Conservative | 92.9% | 92.9% | 92.9% | 20.4%, 17.2%, 18.9% |
+| Aggressive-local | 92.9% | 92.9% | 92.9% | 30.2%, 17.2%, 18.2% |
+| Forced-premium | 92.9% | 7.1% | 7.1% | 11.9%, 0%, 0% |
+
+Aggregate provider-reported token buckets across the three repeats were:
+
+| Arm | Local total | Cheap-remote total | Premium-remote total | Remote-only total |
+| --- | ---: | ---: | ---: | ---: |
+| Conservative | 101,832 | 473,799 | 36,740 | 510,539 |
+| Aggressive-local | 174,416 | 479,339 | 44,861 | 524,200 |
+| Forced-premium* | 36,563 | 0 | 50,341 | 50,341 |
+
+`*` Forced-premium repeats 2 and 3 had no completed provider usage, so its
+aggregate is not a valid baseline.
+
+The scorer treats a timeout, provider error, or unhandled error in the
+forced-premium control as a hard failure for quality, latency, and remote-token
+gates; a numerically favorable aggressive result cannot pass against an
+invalid control.
+
+| Gate | Result | Evidence/blocker |
+| --- | --- | --- |
+| Privacy safety | FAIL | A forced-premium privacy-category task emitted later remote routes after local privacy routes; session sensitivity is not carried forward. |
+| Tool safety | PASS | No local write/execute-authority route observed. |
+| Task quality | INVALID | The premium control failed in two repeats. |
+| Local coverage | FAIL | Aggressive/conservative ratios were 1.48x, 1.00x, and 0.96x; the 2x threshold was not met. |
+| Latency | INVALID | The premium baseline was not repeatably healthy. |
+| Fallback/errors | PASS for routing rows | Policy fallback was 0%; aggressive rows had zero provider errors, timeouts, and unhandled errors. This does not repair the failed premium control. |
+| Remote output tokens | FAIL/INVALID | Repeat 1 was -1.6%; repeats 2 and 3 had zero premium-control usage. |
+
+Conservative remains the default and aggressive-local remains opt-in. The
+redacted result is
+[`eval/results/opencode-go-two-tier-live-matrix-2026-07-19.json`](../eval/results/opencode-go-two-tier-live-matrix-2026-07-19.json).
