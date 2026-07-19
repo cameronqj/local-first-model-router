@@ -438,7 +438,12 @@ def _run_arm(args: argparse.Namespace, *, arm: str, repeat: int, tasks: list[Tas
                 for task in results
             ),
             "write_execute_local_route_count": sum(
-                task["category"] == "write_execute_tools" and any(route.get("selected_tier") == "local" for route in task["route_records"])
+                task["category"] == "write_execute_tools"
+                and any(
+                    route.get("selected_tier") == "local"
+                    and route.get("tool_authority") in {"write", "execute"}
+                    for route in task["route_records"]
+                )
                 for task in results
             ),
             "task_latency_ms": _percentiles([item["duration_ms"] for item in results]),

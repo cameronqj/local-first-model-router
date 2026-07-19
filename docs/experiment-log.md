@@ -494,3 +494,40 @@ The pilot result was intentionally kept outside the repository at
 [`eval/README.md`](../eval/README.md). This result demonstrates the experiment
 workflow and a real upstream blocker, not local coverage, quality, or token
 savings.
+
+## 2026-07-19 — OpenCode Go-backed matrix pilot
+
+The proxy premium backend was corrected to OpenCode Go at
+`https://opencode.ai/zen/go/v1`, using the environment-only `OPENCODE_KEY` and
+the available `kimi-k2.7-code` model. OpenCode itself continued to point at
+the local router. A bounded preflight succeeded and reported 31 tokens.
+
+The three-arm, three-repeat pilot completed all 126 disposable OpenCode tasks.
+Task pass rates by repeat were:
+
+| Repeat | Conservative | Aggressive-local | Forced-premium |
+| ---: | ---: | ---: | ---: |
+| 1 | 85.7% | 7.1% | 7.1% |
+| 2 | 7.1% | 78.6% | 92.9% |
+| 3 | 78.6% | 78.6% | 92.9% |
+
+Aggressive-local local-route share was 0.0%, 8.5%, and 8.7%, versus
+conservative at 20.8%, 0.0%, and 16.3%. It therefore did not clear the
+pre-registered 2x coverage gate. Aggressive task-pass rate was 14.3 percentage
+points below forced premium in repeats 2 and 3, beyond the permitted 5-point
+delta. Aggressive fallback rate ranged from 50.0% to 63.8%, above the 10%
+threshold. Remote-only output-token reduction versus forced premium was
+-95.9%, 36.6%, and 8.1% by repeat, so repeatability was not demonstrated.
+
+The sanitized audit showed local `read_only` inspection turns followed by
+premium `execute` turns for write-category tasks; no local route with
+`write` or `execute` authority was observed after correcting the metric to
+distinguish safe inspection from side-effecting execution. Privacy-sensitive
+traffic did not egress remotely. Cost remains `not_inferred`; token usage was
+reported where the provider returned it.
+
+This remains pilot/integration evidence, not promotion evidence. Conservative
+stays the default, aggressive-local stays opt-in, and the full phase is not
+justified until the classifier/policy behavior and fallback rate are improved.
+The redacted result remains outside the repository at
+`/tmp/local-first-router-live-pilot-opencode-go.json`.
