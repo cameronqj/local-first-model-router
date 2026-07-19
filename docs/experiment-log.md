@@ -302,3 +302,24 @@ not tracked. They are ignored by Git under `eval/results/` and remain suitable
 for local configuration experiments. Vision and long-context probes require
 explicit fixtures/settings. These probes establish API behavior and observed
 latency, not coding quality, multimodal quality, or safe routing authority.
+
+## 2026-07-19 — Matched OpenCode token-control experiment
+
+The three disposable ledger coding tasks were run through normal routing and a
+forced-premium control using identical prompts and fresh fixtures. The first
+local control kept 37 of 46 route events local, but its final fixed acceptance
+checks passed only 2/5. An alternate local coding-model control kept 12 of 25
+route events local and passed 5/5. The forced-premium control used 19/19
+premium route events and also passed 5/5.
+
+OpenCode reported 404,729 aggregate tokens for the first local control,
+201,488 for the alternate local control, and 148,051 for forced premium. The
+lower forced-premium total reflects fewer harness steps, not token savings from
+the router. These are mixed session totals with cache and reasoning fields;
+they are not per-provider billed-token measurements. The redacted comparison is
+[`opencode-token-control-2026-07-19.json`](../eval/results/opencode-token-control-2026-07-19.json).
+
+This experiment demonstrates that local model choice changes both routing
+coverage and coding-task quality. It does not yet establish numeric remote
+token savings. That requires usage captured per route trace plus a paired
+all-premium comparison of remote input/output tokens.
