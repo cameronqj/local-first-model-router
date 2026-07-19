@@ -69,6 +69,37 @@ The 60-case fixture is the development set. Repeat the same command with
 `--cases eval/classifier_cases_held_out.json` and a separate output path for
 held-out evidence. Thresholds must be selected using development data only.
 
+## Lightweight local model evaluation
+
+Run a small capability and latency profile against any OpenAI-compatible model
+server. By default, only models reported as `loaded` or `sleeping` by
+`/v1/models` are tested:
+
+```bash
+python3 eval/run_model_eval.py \
+  --base-url http://127.0.0.1:8080/v1 \
+  --model gemma4-12b \
+  --probe-responses \
+  --output /tmp/gemma4-eval.json \
+  --config-output /tmp/gemma4-config-fragment.json
+```
+
+The probes test ordinary text, native tool calls, structured JSON output, and
+optionally Responses, vision, and a bounded long-context request. The output
+contains measured capabilities, latency, usage, model discovery status, and a
+mergeable `local` configuration fragment. It never saves prompts or responses.
+An image fixture is required for the vision probe:
+
+```bash
+python3 eval/run_model_eval.py \
+  --base-url http://server/v1 \
+  --model vision-model \
+  --image fixtures/example.png
+```
+
+This script measures transport and capability contracts; it does not rank
+model intelligence or infer vision support from model names or metadata alone.
+
 ## OpenCode harness experiment
 
 The router can be used as an OpenCode provider through the virtual model

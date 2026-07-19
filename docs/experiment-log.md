@@ -287,3 +287,20 @@ all-premium paired baseline has not been run. The redacted artifacts are
 [`opencode-coding-eval-01-remove-entry.json`](../eval/results/opencode-coding-eval-01-remove-entry.json).
 [`opencode-coding-eval-02-json-roundtrip.json`](../eval/results/opencode-coding-eval-02-json-roundtrip.json) and
 [`opencode-coding-eval-03-validation.json`](../eval/results/opencode-coding-eval-03-validation.json).
+
+## 2026-07-19 — Lightweight local model capability evaluation
+
+The standalone `eval/run_model_eval.py` script was run against the host's
+standard `http://127.0.0.1:8080/v1` inventory, explicitly targeting the
+currently loaded `gemma4-12b`. The inventory contained one loaded model and
+eleven unloaded models, including `gemma4-12b-vision`.
+
+The loaded Gemma model passed ordinary text, native tool-call, structured JSON,
+and Responses API probes. The final rerun measured approximately 154 ms, 273
+ms, 193 ms, and 176 ms respectively. Vision was skipped because no image
+fixture was supplied; long-context measurement was also skipped.
+
+The result and generated local config fragment are saved in
+[`gemma4-12b-lightweight.json`](../eval/results/gemma4-12b-lightweight.json).
+The example local configuration now declares only the capabilities measured by
+this smoke test. This is a capability profile, not a model-quality ranking.

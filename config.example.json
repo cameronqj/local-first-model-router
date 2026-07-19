@@ -3,7 +3,9 @@
     "base_url": "http://127.0.0.1:8080/v1",
     "model": "gemma4-12b",
     "capabilities": {
-      "tool_call": true
+      "tool_call": true,
+      "structured_output": true,
+      "responses": true
     }
   },
   "classifier": {
