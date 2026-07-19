@@ -22,6 +22,12 @@ class Backend:
     healthy: bool = True
     enabled: bool = True
     client: Optional[httpx.Client] = None
+    api_key: Optional[str] = None
+
+    def _headers(self) -> dict[str, str]:
+        if self.api_key and (self.client is None or "authorization" not in self.client.headers):
+            return {"Authorization": f"Bearer {self.api_key}"}
+        return {}
 
     def available_models(self) -> list[ModelRecord]:
         return [record for record in self.models if record.status in {"loaded", "sleeping"}]
@@ -42,12 +48,19 @@ class Backend:
         own_client = self.client is None
         client = self.client or httpx.Client(timeout=60.0)
         try:
-            response = client.post(url, json=payload)
+            response = client.post(url, json=payload, headers=self._headers())
             if response.status_code >= 400:
                 raise ProviderError(f"backend returned HTTP {response.status_code}", backend=self.name)
             body = response.json()
             if not isinstance(body, dict):
                 raise ProviderError("backend returned a non-object response", backend=self.name)
+            if payload.get("stream") is not True:
+                choices = body.get("choices")
+                if not isinstance(choices, list) or not choices:
+                    raise ProviderError("backend returned no choices", backend=self.name)
+                message = choices[0].get("message") if isinstance(choices[0], dict) else None
+                if isinstance(message, dict) and not message.get("content") and not message.get("tool_calls"):
+                    raise ProviderError("backend returned empty assistant content", backend=self.name)
             return body
         except ProviderError:
             raise
@@ -61,7 +74,11 @@ class Backend:
         own_client = self.client is None
         client = self.client or httpx.Client(timeout=timeout_seconds)
         try:
-            response = client.get(f"{self.base_url.rstrip('/')}/../health", timeout=timeout_seconds)
+            response = client.get(
+                f"{self.base_url.rstrip('/')}/../health",
+                headers=self._headers(),
+                timeout=timeout_seconds,
+            )
             self.healthy = response.is_success
         except httpx.HTTPError:
             self.healthy = False
@@ -74,8 +91,8 @@ class Backend:
 class LlamaCppBackend(Backend):
     """Named adapter for a local llama.cpp-compatible OpenAI server."""
 
-    def __init__(self, *, name: str = "local-llama", base_url: str, models: Optional[list[ModelRecord]] = None, client: Optional[httpx.Client] = None) -> None:
-        super().__init__(name=name, tier="local", base_url=base_url, models=models or [], client=client)
+    def __init__(self, *, name: str = "local-llama", base_url: str, models: Optional[list[ModelRecord]] = None, client: Optional[httpx.Client] = None, api_key: Optional[str] = None) -> None:
+        super().__init__(name=name, tier="local", base_url=base_url, models=models or [], client=client, api_key=api_key)
 
 
 class OpenAICompatibleBackend(Backend):
@@ -90,6 +107,7 @@ class OpenAICompatibleBackend(Backend):
         models: Optional[list[ModelRecord]] = None,
         enabled: bool = False,
         client: Optional[httpx.Client] = None,
+        api_key: Optional[str] = None,
     ) -> None:
         super().__init__(
             name=name,
@@ -98,6 +116,7 @@ class OpenAICompatibleBackend(Backend):
             models=models or [],
             enabled=enabled,
             client=client,
+            api_key=api_key,
         )
 
 

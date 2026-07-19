@@ -16,3 +16,18 @@
 
 No raw prompts, credentials, provider responses, or private paths belong in this
 file. Add reproducible aggregate results here after a live experiment.
+
+## 2026-07-18 — Provider-neutral live smoke test
+
+- **Local endpoint:** health and model inventory returned HTTP 200.
+- **External inventory:** an authenticated OpenAI-compatible `/v1/models`
+  request returned 22 model IDs.
+- **Generic config path:** a `third-party-2` premium backend referenced an
+  environment key and selected `kimi-k2.7-code` for a planning request.
+- **Observed result:** HTTP 200, response ID present, `finish_reason=stop`, and
+  a substantive JSON planning response with a 1024-token completion budget.
+- **Boundary finding:** an 8-token probe returned only reasoning text, and a
+  256-token planning request returned empty assistant content. The backend now
+  classifies empty non-tool assistant content as a provider error rather than a
+  successful empty answer. This is a provider/budget behavior, not evidence of
+  routing quality.

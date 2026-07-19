@@ -11,6 +11,7 @@ import httpx
 from pydantic import BaseModel, ConfigDict, Field
 
 ModelStatus = Literal["loaded", "loading", "unloaded", "sleeping", "unavailable", "failed"]
+_STATUS_PRIORITY = {"failed": 0, "unavailable": 1, "unloaded": 2, "loading": 3, "sleeping": 4, "loaded": 5}
 
 
 class CapabilityInfo(BaseModel):
@@ -49,6 +50,14 @@ class ModelRecord(BaseModel):
     def supports(self, capability: str) -> bool:
         info = self.capabilities.get(capability)
         return info is not None and info.known_supported
+
+
+def _prefer_record(current: ModelRecord, candidate: ModelRecord) -> ModelRecord:
+    """Merge duplicate inventory entries without allowing a weaker status to win."""
+
+    if _STATUS_PRIORITY[candidate.status] > _STATUS_PRIORITY[current.status]:
+        return candidate
+    return current
 
 
 def _first(item: Mapping[str, Any], *names: str) -> Any:
@@ -148,7 +157,10 @@ class ModelCatalog:
         return self._refreshed_at
 
     def replace(self, records: Iterable[ModelRecord]) -> None:
-        self._records = {record.id: record for record in records}
+        merged: dict[str, ModelRecord] = {}
+        for record in records:
+            merged[record.id] = _prefer_record(merged[record.id], record) if record.id in merged else record
+        self._records = merged
         self._refreshed_at = self.clock()
 
     def list(self) -> list[ModelRecord]:
@@ -184,7 +196,11 @@ def discover_llama_models(
             response = http.get(router_url, timeout=timeout_seconds)
             if response.is_success:
                 responses.append((response.json(), "llama_router"))
-        return [record for payload, source in responses for record in normalize_models_payload(payload, source=source)]
+        merged: dict[str, ModelRecord] = {}
+        for payload, source in responses:
+            for record in normalize_models_payload(payload, source=source):
+                merged[record.id] = _prefer_record(merged[record.id], record) if record.id in merged else record
+        return list(merged.values())
     finally:
         if own_client:
             http.close()

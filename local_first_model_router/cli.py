@@ -9,10 +9,11 @@ from typing import Any
 
 import uvicorn
 
-from .api import RouterService, create_app
+from .api import create_app
 from .backends import LlamaCppBackend, OpenAICompatibleBackend
-from .catalog import CapabilityInfo, ModelCatalog, ModelRecord
-from .classifier import FakeClassifier, LocalClassifier, RoutingDecision
+from .catalog import CapabilityInfo, ModelRecord
+from .classifier import FakeClassifier, RoutingDecision
+from .config import build_service
 from .policy import RouterPolicy
 from .routing import Router
 
@@ -58,13 +59,11 @@ def build_parser() -> argparse.ArgumentParser:
     serve = subparsers.add_parser("serve", help="serve the OpenAI-compatible API")
     serve.add_argument("--host", default=os.getenv("ROUTER_HOST", "127.0.0.1"))
     serve.add_argument("--port", type=int, default=int(os.getenv("ROUTER_PORT", "9000")))
-    serve.add_argument("--local-base-url", default=os.getenv("LOCAL_BASE_URL", "http://127.0.0.1:8080/v1"))
-    serve.add_argument("--local-model", default=os.getenv("LOCAL_MODEL", "Qwen/Qwen3-0.6B-GGUF:Q8_0"))
-    serve.add_argument("--classifier-base-url", default=os.getenv("CLASSIFIER_BASE_URL", "http://127.0.0.1:8080/v1"))
-    serve.add_argument("--classifier-model", default=os.getenv("CLASSIFIER_MODEL", "Qwen/Qwen3-0.6B-GGUF:Q8_0"))
-    serve.add_argument("--remote-base-url", default=os.getenv("REMOTE_BASE_URL"))
-    serve.add_argument("--remote-model", default=os.getenv("REMOTE_MODEL", ""))
-    serve.add_argument("--allow-remote", action="store_true", default=os.getenv("ALLOW_REMOTE", "0") == "1")
+    serve.add_argument(
+        "--config",
+        default=os.getenv("ROUTER_CONFIG"),
+        help="secret-free JSON runtime config; credentials are referenced by environment variable name",
+    )
     return parser
 
 
@@ -73,22 +72,8 @@ def main() -> None:
     if args.command == "demo":
         demo()
         return
-    if not args.remote_base_url:
-        from .errors import NoSafeBackendError
-        raise NoSafeBackendError("serve requires --remote-base-url for configured remote fallback") if args.allow_remote else None
-    local_model = _demo_backend("llama.cpp", "local", args.local_model)
-    local = LlamaCppBackend(base_url=args.local_base_url, models=[local_model])
-    remote = OpenAICompatibleBackend(
-        name="remote", tier="cheap_remote", base_url=args.remote_base_url or "", models=[], enabled=args.allow_remote
-    )
-    router = Router(
-        backends=[local, remote],
-        classifier=LocalClassifier(base_url=args.classifier_base_url, model=args.classifier_model),
-        policy=RouterPolicy(allow_remote=args.allow_remote),
-    )
-    catalog = ModelCatalog()
-    catalog.replace([local_model])
-    uvicorn.run(create_app(RouterService(router=router, catalog=catalog)), host=args.host, port=args.port)
+    service = build_service(args.config)
+    uvicorn.run(create_app(service), host=args.host, port=args.port)
 
 
 if __name__ == "__main__":

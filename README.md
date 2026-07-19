@@ -50,19 +50,28 @@ python3 -m pip install -e ".[dev]"
 make demo
 ```
 
-To serve in front of a local llama.cpp-compatible server:
+To serve persistently in front of a local llama.cpp-compatible server:
 
 ```bash
-local-first-model-router serve \
-  --local-base-url http://127.0.0.1:8080/v1 \
-  --local-model 'Qwen/Qwen3-0.6B-GGUF:Q8_0' \
-  --classifier-base-url http://127.0.0.1:8080/v1 \
-  --classifier-model 'Qwen/Qwen3-0.6B-GGUF:Q8_0'
+local-first-model-router serve --config config.example.json
 ```
 
-Remote routing is disabled by default. Configure `--remote-base-url` and add
-`--allow-remote` only when egress is intended. The local classifier endpoint
-must be a direct local model server; it is not the router URL.
+The config file is provider-neutral and contains no secrets. Point
+`api_key_env` at environment variables such as
+`THIRD_PARTY_INFERENCE_KEY_1` and `THIRD_PARTY_INFERENCE_KEY_2`; keep those
+values in a gitignored `.env` or the process environment. Indexed environment
+configuration is also supported with `THIRD_PARTY_INFERENCE_BASE_URL_1`,
+`THIRD_PARTY_MODEL_1`, and matching `_2` variables. Remote routing is disabled
+by default. The local classifier endpoint must be a direct local model server;
+it is not the router URL.
+
+See [.env.example](.env.example) for the provider-neutral variable names.
+
+`serve` is a long-running process for coding harnesses. At startup it discovers
+enabled model inventories, keeps authenticated HTTP clients for backend requests,
+and exposes the OpenAI-compatible surface until the process receives its normal
+shutdown signal. The example providers are disabled until you replace their
+URLs/models and set `enabled` to `true`.
 
 The API is compatible with ordinary OpenAI clients when their base URL points
 to `http://127.0.0.1:9000/v1`. A request's explicit `model` is treated as an

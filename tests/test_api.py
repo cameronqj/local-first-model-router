@@ -46,3 +46,22 @@ def test_provider_error_is_distinct_from_routing_error(local_backend):
     )
     assert response.status_code == 502
     assert response.json()["detail"]["type"] == "provider_error"
+
+
+def test_empty_assistant_content_is_not_reported_as_success(local_backend):
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"id": "empty", "choices": [{"message": {"content": ""}}]})
+
+    local_backend.client = httpx.Client(transport=httpx.MockTransport(handler))
+    router = Router(
+        backends=[local_backend],
+        classifier=FakeClassifier(RoutingDecision(
+            intent="routine", complexity="low", required_capabilities=[], sensitivity="public",
+            confidence=0.9, recommended_tier="local", rationale_summary="routine",
+        )),
+    )
+    response = TestClient(create_app(RouterService(router=router))).post(
+        "/v1/chat/completions", json={"messages": [{"role": "user", "content": "hello"}]}
+    )
+    assert response.status_code == 502
+    assert response.json()["detail"]["message"] == "backend returned empty assistant content"

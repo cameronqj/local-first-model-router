@@ -22,6 +22,11 @@ Run:
 make check
 ```
 
+The persistent configuration path is tested offline with secret values supplied
+through environment variables and mock HTTP transports. A live smoke test may
+use a real provider, but should report only status, selected backend/model,
+response ID presence, finish reason, and redacted assistant content.
+
 ## Live evaluation
 
 Live runs are optional integration evidence. Use a local llama.cpp-compatible

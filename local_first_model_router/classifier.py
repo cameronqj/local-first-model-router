@@ -70,12 +70,14 @@ class LocalClassifier:
         timeout_seconds: float = 2.0,
         max_tokens: int = 160,
         client: Union[httpx.Client, None] = None,
+        api_key: Union[str, None] = None,
     ) -> None:
         self.base_url = base_url.rstrip("/")
         self.model = model
         self.timeout_seconds = timeout_seconds
         self.max_tokens = max_tokens
         self.client = client or httpx.Client(timeout=timeout_seconds)
+        self.api_key = api_key
 
     def classify(self, messages: Sequence[dict[str, Any]]) -> RoutingDecision:
         system = (
@@ -91,8 +93,11 @@ class LocalClassifier:
             "response_format": {"type": "json_object"},
         }
         try:
+            headers = {}
+            if self.api_key and "authorization" not in self.client.headers:
+                headers = {"Authorization": f"Bearer {self.api_key}"}
             response = self.client.post(
-                f"{self.base_url}/chat/completions", json=payload, timeout=self.timeout_seconds
+                f"{self.base_url}/chat/completions", json=payload, headers=headers, timeout=self.timeout_seconds
             )
             response.raise_for_status()
             body = response.json()

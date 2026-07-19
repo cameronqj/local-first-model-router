@@ -1,0 +1,181 @@
+"""Provider-neutral runtime configuration for persistent serving."""
+
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+from typing import Any, Optional
+
+import httpx
+from dotenv import load_dotenv
+from pydantic import BaseModel, ConfigDict, Field
+
+from .api import RouterService
+from .backends import BackendTier, LlamaCppBackend, OpenAICompatibleBackend
+from .catalog import ModelCatalog, ModelRecord, discover_llama_models
+from .classifier import LocalClassifier
+from .policy import RouterPolicy
+from .routing import Router
+
+
+class EndpointConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    base_url: str
+    model: Optional[str] = None
+    api_key_env: Optional[str] = None
+    enabled: bool = True
+    timeout_seconds: float = Field(default=30.0, gt=0)
+
+
+class ClassifierConfig(EndpointConfig):
+    timeout_seconds: float = Field(default=2.0, gt=0)
+    max_tokens: int = Field(default=160, gt=0, le=512)
+
+
+class ProviderConfig(EndpointConfig):
+    name: str
+    tier: BackendTier
+
+
+class RouterFileConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    local: EndpointConfig = Field(
+        default_factory=lambda: EndpointConfig(
+            base_url="http://127.0.0.1:8080/v1", model="Qwen/Qwen3-0.6B-GGUF:Q8_0"
+        )
+    )
+    classifier: Optional[ClassifierConfig] = None
+    backends: list[ProviderConfig] = Field(default_factory=list)
+    policy: dict[str, Any] = Field(default_factory=dict)
+    catalog_refresh_seconds: float = Field(default=30.0, gt=0)
+
+
+def _env(name: str, default: Optional[str] = None) -> Optional[str]:
+    value = os.getenv(name)
+    return value if value not in {None, ""} else default
+
+
+def _environment_config() -> dict[str, Any]:
+    local_base = _env("LOCAL_BASE_URL", "http://127.0.0.1:8080/v1")
+    local_model = _env("LOCAL_MODEL", "Qwen/Qwen3-0.6B-GGUF:Q8_0")
+    classifier_base = _env("CLASSIFIER_BASE_URL", local_base)
+    classifier_model = _env("CLASSIFIER_MODEL", local_model)
+    classifier: dict[str, Any] = {
+        "base_url": classifier_base,
+        "model": classifier_model,
+        "timeout_seconds": float(_env("CLASSIFIER_TIMEOUT_SECONDS", "2.0")),
+        "max_tokens": int(_env("CLASSIFIER_MAX_TOKENS", "160")),
+    }
+    backends: list[dict[str, Any]] = []
+    for index in range(1, 10):
+        base_url = _env(
+            f"THIRD_PARTY_INFERENCE_BASE_URL_{index}",
+            _env(f"THIRD_PARTY_BASE_URL_{index}"),
+        )
+        if not base_url:
+            continue
+        backends.append(
+            {
+                "name": _env(f"THIRD_PARTY_NAME_{index}", f"third-party-{index}"),
+                "tier": _env(f"THIRD_PARTY_TIER_{index}", "cheap_remote"),
+                "base_url": base_url,
+                "model": _env(f"THIRD_PARTY_MODEL_{index}"),
+                "api_key_env": _env(
+                    f"THIRD_PARTY_API_KEY_ENV_{index}", f"THIRD_PARTY_INFERENCE_KEY_{index}"
+                ),
+                "enabled": _env(f"THIRD_PARTY_ENABLED_{index}", "1") == "1",
+            }
+        )
+    return {
+        "local": {"base_url": local_base, "model": local_model},
+        "classifier": classifier,
+        "backends": backends,
+        "policy": {"allow_remote": _env("ALLOW_REMOTE", "0") == "1"},
+    }
+
+
+def load_config(path: Optional[str] = None) -> RouterFileConfig:
+    """Load a secret-free JSON config and credentials from environment variables."""
+
+    load_dotenv()
+    if path:
+        with Path(path).open(encoding="utf-8") as handle:
+            return RouterFileConfig.model_validate(json.load(handle))
+    return RouterFileConfig.model_validate(_environment_config())
+
+
+def _api_key(config: EndpointConfig) -> Optional[str]:
+    return os.getenv(config.api_key_env) if config.api_key_env else None
+
+
+def _client(config: EndpointConfig, api_key: Optional[str]) -> httpx.Client:
+    headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
+    return httpx.Client(headers=headers, timeout=config.timeout_seconds)
+
+
+def _fallback_model(config: EndpointConfig, *, source: str) -> list[ModelRecord]:
+    return [ModelRecord(id=config.model, source=source, status="loaded")] if config.model else []
+
+
+def _discover(config: EndpointConfig, *, source: str, api_key: Optional[str]) -> tuple[httpx.Client, list[ModelRecord]]:
+    client = _client(config, api_key)
+    try:
+        records = discover_llama_models(config.base_url, client=client, timeout_seconds=config.timeout_seconds)
+    except (httpx.HTTPError, ValueError):
+        records = []
+    if config.model:
+        selected = [record for record in records if record.id == config.model]
+        records = selected or _fallback_model(config, source=source)
+    return client, records
+
+
+def build_service(config_path: Optional[str] = None) -> RouterService:
+    """Construct a persistent service from generic local/provider configuration."""
+
+    config = load_config(config_path)
+    classifier_config = config.classifier or ClassifierConfig(
+        base_url=config.local.base_url, model=config.local.model
+    )
+    local_key = _api_key(config.local)
+    local_client, local_records = _discover(config.local, source="local", api_key=local_key)
+    local = LlamaCppBackend(
+        base_url=config.local.base_url,
+        models=local_records,
+        client=local_client,
+        api_key=local_key,
+    )
+    classifier = LocalClassifier(
+        base_url=classifier_config.base_url,
+        model=classifier_config.model or config.local.model or "local-classifier",
+        timeout_seconds=classifier_config.timeout_seconds,
+        max_tokens=classifier_config.max_tokens,
+        api_key=_api_key(classifier_config),
+    )
+
+    backends = [local]
+    catalog_records = list(local_records)
+    for provider in config.backends:
+        if not provider.enabled:
+            continue
+        key = _api_key(provider)
+        client, records = _discover(provider, source=provider.name, api_key=key)
+        backend = OpenAICompatibleBackend(
+            name=provider.name,
+            tier=provider.tier,
+            base_url=provider.base_url,
+            models=records,
+            enabled=True,
+            client=client,
+            api_key=key,
+        )
+        backends.append(backend)
+        catalog_records.extend(records)
+
+    policy = RouterPolicy(**config.policy)
+    router = Router(backends=backends, classifier=classifier, policy=policy)
+    catalog = ModelCatalog(refresh_seconds=config.catalog_refresh_seconds)
+    catalog.replace(catalog_records)
+    return RouterService(router=router, catalog=catalog)

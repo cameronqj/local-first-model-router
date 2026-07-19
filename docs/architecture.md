@@ -25,6 +25,8 @@ local-first-model-router
 
 - `api.py` owns the small FastAPI surface and preserves OpenAI request/response
   bodies while adding safe route headers.
+- `config.py` owns provider-neutral JSON/environment configuration, indexed
+  credential references, startup discovery, and persistent service construction.
 - `backends.py` owns the provider boundary. It sends OpenAI-compatible JSON and
   classifies upstream failures as provider errors. It does not repair tool calls.
 - `catalog.py` owns normalized descriptive metadata, cache age, and llama.cpp
@@ -66,3 +68,11 @@ The first public surface is intentionally narrow: `/v1/chat/completions`,
 `/v1/models`, `/health`, and sanitized routing diagnostics. Streaming is passed
 through only as supported by the selected backend; the router does not attempt
 to reconstruct streaming tool calls.
+
+## Persistent runtime configuration
+
+Providers are named entries with a tier, OpenAI-compatible base URL, optional
+model pin, and an `api_key_env` reference. Secret values are resolved only from
+the process environment or a gitignored `.env`; they are never stored in the
+JSON config, catalog, or route audit. The runtime can carry multiple cheap and
+premium providers without provider-specific CLI flags.
