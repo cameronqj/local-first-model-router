@@ -116,3 +116,28 @@ def test_empty_assistant_content_is_not_reported_as_success(local_backend):
     )
     assert response.status_code == 502
     assert response.json()["detail"]["message"] == "backend returned empty assistant content"
+
+
+def test_no_safe_backend_exposes_sanitized_rejection_details(local_backend):
+    local_backend.models[0].capabilities = {}
+    router = Router(
+        backends=[local_backend],
+        classifier=FakeClassifier(RoutingDecision(
+            intent="tool_use", complexity="medium", required_capabilities=["tool_call"], sensitivity="public",
+            confidence=0.9, recommended_tier="local", rationale_summary="tool use",
+        )),
+    )
+    response = TestClient(create_app(RouterService(router=router))).post(
+        "/v1/chat/completions",
+        json={
+            "model": "local-first-router",
+            "messages": [{"role": "tool", "content": "<path>/private/tmp/fixture</path>"}],
+            "tools": [{"type": "function", "function": {"name": "read_file"}}],
+        },
+    )
+    assert response.status_code == 503
+    detail = response.json()["detail"]
+    assert detail["required_capabilities"] == ["tool_call"]
+    assert detail["sensitivity"] == "public"
+    assert detail["trace_id"].startswith("route-")
+    assert "private/tmp" not in response.text

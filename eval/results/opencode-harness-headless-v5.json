@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "experiment": "opencode-coding-harness",
+  "opencode_version": "1.18.0",
+  "model_selector": "local-first-router/local-first-router",
+  "project_dir": "local-first-router-opencode-fixture",
+  "pure_mode": false,
+  "auto_permissions": false,
+  "prompt_content_saved": false,
+  "response_content_saved": false,
+  "raw_event_stream_saved": false,
+  "exit_code": 0,
+  "timed_out": false,
+  "event_count": 19,
+  "event_types": {
+    "step_start": 6,
+    "tool_use": 6,
+    "step_finish": 6,
+    "text": 1
+  },
+  "completed_tool_steps": 6,
+  "final_response_emitted": true,
+  "reported_step_token_totals": [6412, 6594, 6772, 6985, 7503, 7590],
+  "router_audit": {
+    "events": 7,
+    "selected_tiers": {
+      "local": 1,
+      "premium_remote": 6
+    },
+    "selected_models": {
+      "Qwen/Qwen3-0.6B-GGUF:Q8_0": 1,
+      "kimi-k2.7-code": 6
+    },
+    "reason_codes": {
+      "embedding_support_local": 1,
+      "low_classifier_confidence": 1,
+      "embedding_escalate": 1,
+      "policy_fallback": 4
+    },
+    "http_503_count": 0
+  }
+}

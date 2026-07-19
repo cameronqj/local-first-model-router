@@ -29,3 +29,7 @@ def test_sensitive_markers_are_conservative():
 
 def test_system_instructions_do_not_trigger_egress_sensitivity():
     assert infer_sensitivity([{"role": "system", "content": "Never expose private secrets."}]) == "public"
+
+
+def test_private_filesystem_path_does_not_trigger_private_egress_policy():
+    assert infer_sensitivity([{"role": "tool", "content": "<path>/private/tmp/fixture</path>"}]) == "public"

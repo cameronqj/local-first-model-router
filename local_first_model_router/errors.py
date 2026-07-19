@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Optional
+
 
 class RouterError(Exception):
     """Base class for expected router failures."""
@@ -19,6 +21,10 @@ class NoSafeBackendError(RoutingError):
     """No healthy, capable backend satisfies the policy."""
 
     reason_code = "no_safe_backend"
+
+    def __init__(self, message: str, *, details: Optional[dict[str, object]] = None) -> None:
+        super().__init__(message)
+        self.details = details or {}
 
 
 class CapabilityError(RoutingError):

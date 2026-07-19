@@ -81,13 +81,16 @@ def main() -> int:
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--timeout", type=float, default=300.0)
     parser.add_argument("--auto", action="store_true", help="pass OpenCode's dangerous --auto flag")
+    parser.add_argument("--pure", action="store_true", help="disable OpenCode plugins and MCP integrations")
     args = parser.parse_args()
 
     audit_size = args.router_audit.stat().st_size if args.router_audit.exists() else 0
     command = [
-        args.opencode_bin, "run", "--pure", "--format", "json", "--dir", str(args.project_dir),
+        args.opencode_bin, "run", "--format", "json", "--dir", str(args.project_dir),
         "--model", args.model,
     ]
+    if args.pure:
+        command.insert(2, "--pure")
     if args.agent:
         command.extend(["--agent", args.agent])
     if args.auto:
@@ -127,6 +130,7 @@ def main() -> int:
         "response_content_saved": False,
         "raw_event_stream_saved": False,
         "auto_permissions": args.auto,
+        "pure_mode": args.pure,
         "exit_code": exit_code,
         "timed_out": timed_out,
         "duration_ms": duration_ms,

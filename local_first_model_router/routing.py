@@ -7,7 +7,7 @@ from typing import Any, Optional
 
 from pydantic import BaseModel, ConfigDict
 
-from .audit import AuditRecorder, RouteAudit, new_trace_id
+from .audit import AuditRecorder, RouteAudit, RouteRejection, new_trace_id
 from .backends import Backend, BackendTier
 from .classifier import Classifier, RiskDecision, RoutingDecision
 from .embedding import EmbeddingDecision
@@ -150,6 +150,39 @@ class Router:
             result.append((backend, model.id))
         return result
 
+    def _rejection_details(self, decision: RoutingDecision) -> dict[str, object]:
+        """Return routing diagnostics without retaining request content."""
+
+        return {
+            "sensitivity": decision.sensitivity,
+            "recommended_tier": decision.recommended_tier,
+            "required_capabilities": sorted(decision.required_capabilities),
+            "backends": [
+                {
+                    "name": backend.name,
+                    "tier": backend.tier,
+                    "healthy": backend.healthy,
+                    "enabled": backend.enabled,
+                    "models": [
+                        {
+                            "id": model.id,
+                            "status": model.status,
+                            "missing_capabilities": sorted(
+                                capability
+                                for capability in decision.required_capabilities
+                                if not model.supports(capability)
+                            ),
+                        }
+                        for model in backend.models
+                    ],
+                }
+                for backend in self.backends
+            ],
+        }
+
+    def _no_safe_backend(self, message: str, decision: RoutingDecision) -> NoSafeBackendError:
+        return NoSafeBackendError(message, details=self._rejection_details(decision))
+
     def _explicit_model(
         self, model_id: str, decision: RoutingDecision, requested_provider: Optional[str] = None
     ) -> Optional[tuple[Backend, str]]:
@@ -176,7 +209,7 @@ class Router:
         if requested_model:
             match = self._explicit_model(requested_model, decision, requested_provider)
             if match is None:
-                raise NoSafeBackendError("explicit model is unavailable, unhealthy, or lacks a required capability")
+                raise self._no_safe_backend("explicit model is unavailable, unhealthy, or lacks a required capability", decision)
             return match[0], match[1], False, "explicit_model_override"
         if requested_provider:
             for backend in self.backends:
@@ -187,7 +220,7 @@ class Router:
                 model = backend.model()
                 if model is not None and all(model.supports(capability) for capability in decision.required_capabilities):
                     return backend, model.id, False, "explicit_provider_override"
-            raise NoSafeBackendError("explicit provider is unavailable or not permitted by policy")
+            raise self._no_safe_backend("explicit provider is unavailable or not permitted by policy", decision)
 
         tier = decision.recommended_tier
         tiers = (tier, *self.policy.fallback_tiers.get(tier, ()))
@@ -199,7 +232,7 @@ class Router:
             candidates = self._candidates(candidate_tier, decision, None)
             if candidates:
                 return candidates[0][0], candidates[0][1], index > 0, reason_code if index == 0 else "policy_fallback"
-        raise NoSafeBackendError("no healthy capable backend is permitted by policy")
+        raise self._no_safe_backend("no healthy capable backend is permitted by policy", decision)
 
     def route(
         self,
@@ -262,12 +295,20 @@ class Router:
             if decision.recommended_tier != "local":
                 decision = decision.model_copy(update={"recommended_tier": "local"})
 
-        backend, model_id, fallback_used, reason = self._select(
-            decision,
-            requested_model=requested_model,
-            requested_provider=requested_provider,
-            reason_code=reason,
-        )
+        try:
+            backend, model_id, fallback_used, reason = self._select(
+                decision,
+                requested_model=requested_model,
+                requested_provider=requested_provider,
+                reason_code=reason,
+            )
+        except NoSafeBackendError as exc:
+            details = {**exc.details, "trace_id": trace_id}
+            exc.details = details
+            self.audit.record_rejection(
+                RouteRejection(trace_id=trace_id, reason_code=exc.reason_code, details=details)
+            )
+            raise
         audit = self.audit.record(
             RouteAudit(
                 trace_id=trace_id,

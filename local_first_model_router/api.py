@@ -108,7 +108,10 @@ def create_app(service: RouterService) -> FastAPI:
                 headers={"x-local-first-trace-id": trace_id, "x-local-first-route-reason": reason},
             )
         except NoSafeBackendError as exc:
-            raise HTTPException(status_code=503, detail={"type": exc.reason_code, "message": str(exc)}) from exc
+            raise HTTPException(
+                status_code=503,
+                detail={"type": exc.reason_code, "message": str(exc), **exc.details},
+            ) from exc
         except ProviderError as exc:
             raise HTTPException(
                 status_code=502,

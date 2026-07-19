@@ -175,3 +175,28 @@ OpenCode session lifecycle; the router should not be treated as a persistent
 coding-harness dependency until a bounded run completes.
 
 Artifact: [`opencode-harness-read-only-v3.json`](../eval/results/opencode-harness-read-only-v3.json).
+
+## 2026-07-19 — OpenCode headless retry and 503 remediation
+
+The first no-`--pure` headless retry emitted a completed directory-read tool
+event but later received repeated 503 responses. Reproduction showed that
+OpenCode tool results contained macOS paths such as `/private/tmp/...`. The
+privacy detector matched the bare substring `private`, forced local-only
+policy, and then rejected the request because the local response model had no
+declared tool-call capability.
+
+The privacy matcher now requires a privacy phrase such as `private data`,
+`private report`, `internal report`, or `customer data`; filesystem paths do
+not trigger remote-egress restrictions. Rejected routes now also write a
+sanitized `route_rejected` audit event with the trace ID, sensitivity,
+required capabilities, and backend eligibility summary.
+
+The repeat headless run used `opencode run --dir ... --model ... --format json`
+without `--pure` and completed with exit code 0. It emitted 19 JSONL events:
+six tool steps, six step completions, six step starts, and one final text event.
+The router handled one local route followed by six premium-remote routes; all
+seven requests returned HTTP 200 and no 503s occurred. Reported per-step token
+totals ranged from 6,412 to 7,590, but these are harness/provider metadata,
+not yet normalized router cost metrics.
+
+Artifact: [`opencode-harness-headless-v5.json`](../eval/results/opencode-harness-headless-v5.json).

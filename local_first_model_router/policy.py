@@ -54,6 +54,8 @@ def infer_sensitivity(messages: list[dict[str, object]], explicit: Optional[str]
     ).lower()
     if any(marker in text for marker in ("secret", "password", "api key", "private key", "confidential")):
         return "confidential"
-    if any(marker in text for marker in ("internal", "private", "customer data")):
+    # Do not classify filesystem paths such as `/private/tmp/...` as private
+    # user data. Require an actual privacy phrase instead of a bare substring.
+    if any(marker in text for marker in ("internal report", "internal data", "private data", "private report", "customer data")):
         return "private"
     return "public"

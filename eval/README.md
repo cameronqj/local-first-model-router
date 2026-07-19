@@ -79,7 +79,7 @@ configuration with base URL `http://127.0.0.1:9000/v1`, then start the router
 with a secret-free experiment config. Configure remote credentials through the
 environment, never in the checked-in file.
 
-Run a read-only harness task without `--auto`:
+Run a read-only harness task without `--auto` or `--pure`:
 
 ```bash
 python3 eval/run_opencode_harness_experiment.py \
@@ -99,4 +99,6 @@ sanitized router selections. Prompt text, responses, tool arguments, and raw
 OpenCode events are not saved. Capability declarations in the runtime config
 only make a backend eligible for the harness request; they are not measured
 evidence that the model performs those capabilities well. Use a disposable
-fixture first and opt into `--auto` only for a separately approved write test.
+fixture first. Pass `--pure` only when intentionally testing without plugins or
+MCP integrations, and opt into `--auto` only for a separately approved write
+test.

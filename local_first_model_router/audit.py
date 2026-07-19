@@ -44,6 +44,16 @@ class RouteAudit(BaseModel):
     fallback_used: bool
 
 
+class RouteRejection(BaseModel):
+    """Sanitized explanation for a request that could not be routed safely."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    trace_id: str = Field(pattern=r"^route-")
+    reason_code: str
+    details: dict[str, Any] = Field(default_factory=dict)
+
+
 class AuditRecorder:
     """Keep sanitized events in memory; raw request bodies are never stored."""
 
@@ -52,6 +62,7 @@ class AuditRecorder:
         self.log_path = log_path
         self.logger = logging.getLogger("local_first_model_router.audit")
         self.events: list[RouteAudit] = []
+        self.rejections: list[RouteRejection] = []
 
     def record(self, event: RouteAudit) -> RouteAudit:
         self.events.append(event)
@@ -66,8 +77,23 @@ class AuditRecorder:
             self.logger.debug("route_audit_event_recorded trace_id=%s reason_code=%s", event.trace_id, event.reason_code)
         return event
 
+    def record_rejection(self, event: RouteRejection) -> RouteRejection:
+        self.rejections.append(event)
+        rendered = json.dumps({"event_type": "route_rejected", **event.model_dump()}, sort_keys=True)
+        self.logger.warning("route_rejected %s", rendered)
+        if self.log_path:
+            path = Path(self.log_path)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with path.open("a", encoding="utf-8") as handle:
+                handle.write(rendered + "\n")
+        return event
+
     def diagnostics(self) -> dict[str, Any]:
-        return {"events": [event.model_dump() for event in self.events], "debug": self.debug}
+        return {
+            "events": [event.model_dump() for event in self.events],
+            "rejections": [event.model_dump() for event in self.rejections],
+            "debug": self.debug,
+        }
 
     def last(self) -> Optional[RouteAudit]:
         return self.events[-1] if self.events else None
