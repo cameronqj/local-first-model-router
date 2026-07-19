@@ -323,3 +323,6 @@ This experiment demonstrates that local model choice changes both routing
 coverage and coding-task quality. It does not yet establish numeric remote
 token savings. That requires usage captured per route trace plus a paired
 all-premium comparison of remote input/output tokens.
+
+The proposed next step is tracked in [Issue #2](https://github.com/cameronqj/local-first-model-router/issues/2)
+and governed by [ADR 0011](adr/0011-aggressive-local-policy-profile-and-tool-authority.md).
