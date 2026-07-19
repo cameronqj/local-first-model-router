@@ -119,6 +119,29 @@ The report contains route selections and predeclared promotion-gate status,
 but does not execute model tasks or claim quality, latency, token, or cost
 improvements. Those gates require a separate matched harness evaluation.
 
+Before a live matrix, run the representative-only harness shakedown. It uses
+three disposable tasks across conservative, aggressive-local, and
+forced-premium, and never touches held-out fixtures:
+
+```bash
+python3 eval/run_aggressive_live_matrix.py \
+  --phase shakedown \
+  --local-base-url http://192.168.1.161:8080/v1 \
+  --local-model gemma4-12b \
+  --remote-base-url https://opencode.ai/zen/go/v1 \
+  --remote-model kimi-k2.7-code \
+  --remote-name opencode-go \
+  --remote-api-key-env OPENCODE_KEY \
+  --task-timeout 90 \
+  --output /tmp/router-shakedown.json
+```
+
+The shakedown must have zero provider errors, zero task timeouts, and zero
+unhandled errors before a scored pilot is attempted. `policy_fallback_rate`
+is reported separately from provider errors: a policy fallback means the
+preferred tier was unavailable and another configured tier was selected; it
+does not by itself prove an upstream outage.
+
 ## Authority-aware live matrix
 
 `eval/run_aggressive_live_matrix.py` runs a matched OpenCode experiment in

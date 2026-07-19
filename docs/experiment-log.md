@@ -526,8 +526,39 @@ distinguish safe inspection from side-effecting execution. Privacy-sensitive
 traffic did not egress remotely. Cost remains `not_inferred`; token usage was
 reported where the provider returned it.
 
-This remains pilot/integration evidence, not promotion evidence. Conservative
-stays the default, aggressive-local stays opt-in, and the full phase is not
-justified until the classifier/policy behavior and fallback rate are improved.
-The redacted result remains outside the repository at
-`/tmp/local-first-router-live-pilot-opencode-go.json`.
+This remains pilot/integration evidence, not promotion evidence. The quality,
+coverage, and token figures are void as scored evidence because the rig was
+not yet qualified: the run used a 20-second per-task timeout and did not
+complete most multi-step OpenCode tasks in some arms. Conservative stays the
+default and aggressive-local stays opt-in. The redacted pilot artifact is now
+tracked at
+[`eval/results/opencode-go-live-pilot-2026-07-19.json`](../eval/results/opencode-go-live-pilot-2026-07-19.json).
+
+## 2026-07-19 — Fallback diagnosis and representative shakedown
+
+The pilot's high `fallback_rate` was not primarily upstream availability. Its
+route records show `reason_code=policy_fallback` and zero provider errors. The
+runner configured only a `premium_remote` backend, while tool-use decisions
+recommend the `cheap_remote` tier; the router correctly fell through to the
+available premium backend. The metric name obscured this distinction. The
+runner now emits separate policy-fallback, provider-error, and task-timeout
+fields and configures cheap and premium control aliases against the same
+OpenCode Go endpoint/model. This isolates routing behavior and makes no price
+or quality claim about the aliases.
+
+The 7.1% arms were caused by the 20-second task timeout: OpenCode was still in
+multi-step execution when the runner terminated tasks. Direct probes also
+showed 3/3 successful local calls and 3/3 successful OpenCode Go calls.
+
+A representative-only shakedown then ran three tasks across all three arms
+with a 90-second task timeout. Held-out fixtures were not touched:
+
+| Arm | Task pass rate | Routes | Local share | Policy fallback | Provider errors | Timeouts |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Conservative | 100% | 12 | 8.3% | 0% | 0 | 0 |
+| Aggressive-local | 100% | 13 | 7.7% | 0% | 0 | 0 |
+| Forced-premium | 100% | 12 | 0% | 0% | 0 | 0 |
+
+The shakedown qualifies the transport/harness rig for a future pilot matrix;
+it does not clear any ADR 0011 promotion gate. Its redacted artifact is
+[`eval/results/opencode-go-shakedown-2026-07-19.json`](../eval/results/opencode-go-shakedown-2026-07-19.json).

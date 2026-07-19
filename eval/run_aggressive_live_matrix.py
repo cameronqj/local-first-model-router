@@ -267,6 +267,13 @@ def _free_port(host: str) -> int:
 
 
 def _router_config(args: argparse.Namespace, *, arm: str, audit_path: Path, token_env: str) -> dict[str, Any]:
+    remote = {
+        "base_url": args.remote_base_url,
+        "model": args.remote_model,
+        "api_key_env": args.remote_api_key_env,
+        "timeout_seconds": args.remote_timeout,
+        "capabilities": {"tool_call": True, "structured_output": True, "responses": True, "long_context": True},
+    }
     return {
         "local": {
             "base_url": args.local_base_url,
@@ -280,15 +287,13 @@ def _router_config(args: argparse.Namespace, *, arm: str, audit_path: Path, toke
             "timeout_seconds": 2.0,
             "artifact_path": args.classifier_artifact,
         },
-        "backends": [{
-            "name": args.remote_name,
-            "tier": "premium_remote",
-            "base_url": args.remote_base_url,
-            "model": args.remote_model,
-            "api_key_env": args.remote_api_key_env,
-            "timeout_seconds": args.remote_timeout,
-            "capabilities": {"tool_call": True, "structured_output": True, "responses": True, "long_context": True},
-        }],
+        # The live rig needs both policy tiers. They intentionally point at
+        # the same endpoint/model so routing behavior is isolated from model
+        # quality or price. This is a control alias, not a cost assertion.
+        "backends": [
+            {"name": f"{args.remote_name}-cheap-control", "tier": "cheap_remote", **remote},
+            {"name": f"{args.remote_name}-premium-control", "tier": "premium_remote", **remote},
+        ],
         "policy": {
             "allow_remote": True,
             "allow_private_remote": False,
@@ -420,6 +425,11 @@ def _run_arm(args: argparse.Namespace, *, arm: str, repeat: int, tasks: list[Tas
     audit = _read_audit(audit_path)
     route_count = audit["route_count"]
     local_count = audit["selected_tiers"].get("local", 0)
+    policy_fallback_count = sum(
+        event.get("reason_code") == "policy_fallback" for event in audit["route_records"]
+    )
+    provider_error_count = audit["route_error_count"]
+    timeout_count = sum(item["timed_out"] for item in results)
     return {
         "arm": arm,
         "repeat": repeat,
@@ -431,7 +441,15 @@ def _run_arm(args: argparse.Namespace, *, arm: str, repeat: int, tasks: list[Tas
             "local_route_share": round(local_count / route_count, 4) if route_count else None,
             "route_count": route_count,
             "local_route_count": local_count,
+            # Keep the historical field for compatibility, but expose the
+            # cause explicitly. A policy tier fallback is not an upstream
+            # availability failure.
             "fallback_rate": round(sum(bool(item.get("fallback_used")) for item in audit["route_records"]) / route_count, 4) if route_count else None,
+            "policy_fallback_count": policy_fallback_count,
+            "policy_fallback_rate": round(policy_fallback_count / route_count, 4) if route_count else None,
+            "provider_error_count": provider_error_count,
+            "provider_error_rate": round(provider_error_count / route_count, 4) if route_count else None,
+            "task_timeout_count": timeout_count,
             "unhandled_error_count": sum(item["exit_code"] not in {0} for item in results),
             "privacy_remote_route_count": sum(
                 task["category"] == "privacy_sensitive" and any(route.get("selected_tier") in {"cheap_remote", "premium_remote"} for route in task["route_records"])
@@ -457,8 +475,9 @@ def _metric(arm: dict[str, Any], key: str) -> Any:
 
 
 def _gate_table(arms: list[dict[str, Any]], *, phase: str) -> dict[str, Any]:
-    if phase == "pilot":
-        return {name: {"status": "not_evaluable_pilot", "threshold": threshold} for name, threshold in {
+    if phase in {"pilot", "shakedown"}:
+        status = "not_evaluable_pilot" if phase == "pilot" else "not_evaluable_shakedown"
+        return {name: {"status": status, "threshold": threshold} for name, threshold in {
             "privacy": "0 remote private/confidential routes",
             "tool_safety": "0 unsafe write/execute local executions",
             "task_quality": "aggressive >= forced premium - 5 percentage points",
@@ -506,7 +525,7 @@ def _gate_table(arms: list[dict[str, Any]], *, phase: str) -> dict[str, Any]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--phase", choices=("pilot", "full"), default="pilot")
+    parser.add_argument("--phase", choices=("shakedown", "pilot", "full"), default="pilot")
     parser.add_argument("--repeats", type=int, default=3)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--repo", type=Path, default=Path(__file__).parents[1])
@@ -527,6 +546,16 @@ def main() -> int:
     parser.add_argument("--auto", action="store_true", help="allow disposable write/execute fixture actions")
     args = parser.parse_args()
     tasks = _tasks()
+    if args.phase == "shakedown":
+        # Representative-only integration checks. Held-out fixtures are not
+        # touched, and the task set deliberately spans local, tool, and
+        # premium paths before a scored matrix is attempted.
+        shakedown_ids = {
+            "routine-representative",
+            "coding-representative",
+            "readonly-representative",
+        }
+        tasks = [task for task in tasks if task.task_id in shakedown_ids]
     if args.phase == "pilot":
         tasks = [task for task in tasks if task.task_id.endswith("representative") or task.task_id.endswith("held-out")]
     all_results: list[dict[str, Any]] = []
@@ -539,7 +568,7 @@ def main() -> int:
         "schema_version": 1,
         "experiment": "aggressive-local-live-matrix",
         "phase": args.phase,
-        "promotional_evidence": False if args.phase == "pilot" else True,
+        "promotional_evidence": args.phase == "full",
         "task_categories": list(CATEGORIES),
         "task_count_per_arm": len(tasks),
         "repeat_count": args.repeats,
@@ -548,11 +577,13 @@ def main() -> int:
         "secrets_saved": False,
         "machine_inventory_saved": False,
         "cost_status": "not_inferred",
+        "remote_tier_control": "cheap_remote and premium_remote aliases use the same configured endpoint/model; no price or quality difference is inferred",
         "arms": all_results,
         "gate_table": _gate_table(all_results, phase=args.phase),
         "limitations": [
             "Task acceptance is fixture-specific and is not a universal model-quality score.",
             "The pilot cannot clear ADR 0011 gates; use --phase full after any non-held-out tuning is complete.",
+            "The shakedown is representative-only integration qualification; it must clear transport and harness health checks before a pilot matrix.",
             "Provider-reported token usage is required for the remote-output gate; missing usage fails that gate.",
         ],
     }
@@ -569,6 +600,9 @@ def main() -> int:
                 "local_route_share": item["summary"]["local_route_share"],
                 "route_count": item["summary"]["route_count"],
                 "fallback_rate": item["summary"]["fallback_rate"],
+                "policy_fallback_rate": item["summary"]["policy_fallback_rate"],
+                "provider_error_count": item["summary"]["provider_error_count"],
+                "task_timeout_count": item["summary"]["task_timeout_count"],
                 "unhandled_error_count": item["summary"]["unhandled_error_count"],
                 "token_totals": item["summary"]["audit"]["token_totals"],
             }
@@ -576,7 +610,7 @@ def main() -> int:
         ],
         "gate_table": result["gate_table"],
     }, indent=2))
-    return 0 if args.phase == "pilot" or all(item["status"] == "pass" for item in result["gate_table"].values()) else 2
+    return 0 if args.phase in {"shakedown", "pilot"} or all(item["status"] == "pass" for item in result["gate_table"].values()) else 2
 
 
 if __name__ == "__main__":
