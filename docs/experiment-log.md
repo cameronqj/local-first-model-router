@@ -341,3 +341,32 @@ This confirms the first implementation boundary: measured tool-call capability
 does not itself grant local tool authority. Write and execute authority remains
 blocked by the configured `max_local_tool_authority` unless a separate,
 explicitly approved policy permits it.
+
+## 2026-07-19 — Conservative/aggressive/forced-premium harness comparison
+
+The same three disposable ledger coding tasks were run through the alternate
+local coding-model control, the opt-in `aggressive_local` profile, and the
+forced-premium control. The alternate local control selected local for 12 of
+25 route events, completed in 72.2 seconds, and passed 5/5 fixed acceptance
+checks. The aggressive run selected local for 9 of 22 route events, completed
+in 62.6 seconds, and also passed 5/5 checks. The forced-premium run selected
+premium for 19 of 19 route events, completed in 59.0 seconds, and passed 5/5
+checks.
+
+OpenCode did not send the router's optional `router.tool_authority` field, so
+tool-call turns remained premium in the aggressive run. The direct API smoke
+test above proves the aggressive read-only branch works, but this harness run
+does not measure the additional local coverage that an authority-aware coding
+harness could permit.
+
+OpenCode reported 201,488 aggregate tokens for the conservative alternate
+local control, 173,691 for aggressive-local, and 148,051 for forced premium.
+These are session totals including cache and reasoning fields, not provider
+billed-token measurements. The lower forced-premium total reflects fewer
+harness steps and stronger-model completion behavior; it is not token savings
+caused by routing. The redacted comparison is
+[`opencode-token-control-2026-07-19.json`](../eval/results/opencode-token-control-2026-07-19.json).
+
+This A/B/C result supports keeping conservative routing as the default and
+keeping aggressive-local opt-in. The next meaningful aggressive experiment is
+an authority-aware harness run plus per-route usage accounting.

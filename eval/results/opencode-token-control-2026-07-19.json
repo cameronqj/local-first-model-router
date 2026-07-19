@@ -42,6 +42,24 @@
       "final_pytest_count": 9,
       "fixed_acceptance_checks": {"passed": 5, "total": 5}
     },
+    "local_control_c_aggressive": {
+      "run_completed": true,
+      "duration_ms": 62572.89,
+      "steps": 19,
+      "route_events": 22,
+      "selected_tiers": {"local": 9, "premium_remote": 13},
+      "token_usage": {
+        "input_tokens": 57845,
+        "output_tokens": 4002,
+        "total_tokens": 173691,
+        "reasoning_tokens": 617,
+        "cache_read_tokens": 111227,
+        "cache_write_tokens": 0
+      },
+      "final_pytest_count": 9,
+      "fixed_acceptance_checks": {"passed": 5, "total": 5},
+      "notes": "OpenCode did not send router.tool_authority, so tool-call turns remained premium; this is not a full read-only-tool aggressive-policy evaluation."
+    },
     "forced_premium": {
       "run_completed": true,
       "duration_ms": 59049.57,
@@ -62,6 +80,7 @@
   },
   "interpretation": {
     "remote_route_avoidance": "local_control_a avoided 37 of 46 route events remotely; local_control_b avoided 12 of 25.",
+    "aggressive_profile": "local_control_c_aggressive selected local for 9 of 22 harness route events. Because OpenCode did not declare router.tool_authority, the aggressive profile did not unlock local tool-call turns in this run.",
     "reported_total_token_comparison": "The forced-premium aggregate was lower than both mixed-mode aggregates because the stronger model completed the tasks with fewer harness steps. This is not remote token savings.",
     "token_savings_claim": "not established; per-route provider usage and a matched remote-token baseline are still required.",
     "quality_signal": "local_control_b and forced_premium passed the fixed acceptance checks; local_control_a did not."
