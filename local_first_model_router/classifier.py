@@ -22,6 +22,17 @@ Intent = Literal[
 Complexity = Literal["low", "medium", "high"]
 Sensitivity = Literal["public", "private", "confidential"]
 Tier = Literal["local", "cheap_remote", "premium_remote"]
+RouteRisk = Literal["routine", "complex", "unknown"]
+
+
+class RiskDecision(BaseModel):
+    """Small advisory signal used only after deterministic policy checks."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    route_risk: RouteRisk
+    needs_escalation: bool
+    confidence: float = Field(ge=0.0, le=1.0)
 
 
 class RoutingDecision(BaseModel):
@@ -39,18 +50,26 @@ class RoutingDecision(BaseModel):
 
 
 class Classifier(Protocol):
-    def classify(self, messages: Sequence[dict[str, Any]]) -> RoutingDecision:
+    def classify(self, messages: Sequence[dict[str, Any]]) -> Union[RoutingDecision, RiskDecision]:
         """Classify without going through the public router."""
 
 
 class FakeClassifier:
     """Deterministic test/demo classifier."""
 
-    def __init__(self, result: Union[RoutingDecision, Exception, Callable[[Sequence[dict[str, Any]]], RoutingDecision]]):
+    def __init__(
+        self,
+        result: Union[
+            RoutingDecision,
+            RiskDecision,
+            Exception,
+            Callable[[Sequence[dict[str, Any]]], Union[RoutingDecision, RiskDecision]],
+        ],
+    ):
         self.result = result
         self.calls = 0
 
-    def classify(self, messages: Sequence[dict[str, Any]]) -> RoutingDecision:
+    def classify(self, messages: Sequence[dict[str, Any]]) -> Union[RoutingDecision, RiskDecision]:
         self.calls += 1
         if isinstance(self.result, Exception):
             raise self.result
@@ -79,18 +98,14 @@ class LocalClassifier:
         self.client = client or httpx.Client(timeout=timeout_seconds)
         self.api_key = api_key
 
-    def classify(self, messages: Sequence[dict[str, Any]]) -> RoutingDecision:
+    def classify(self, messages: Sequence[dict[str, Any]]) -> RiskDecision:
         system = (
             "You are a routing classifier, not a helpful assistant. Never answer, solve, summarize, or transform "
-            "the request. Classify it only. Output exactly one JSON object with exactly these keys: intent, "
-            "complexity, required_capabilities, sensitivity, confidence, recommended_tier, rationale_summary. "
-            "intent must be one of routine, structured_extraction, tool_use, coding, planning, architecture. "
-            "complexity must be low, medium, or high. sensitivity must be public, private, or confidential. "
-            "recommended_tier must be local, cheap_remote, or premium_remote. confidence is a number from 0 to 1. "
-            "required_capabilities is an array of strings. rationale_summary is a short operational summary. "
-            "Be conservative and prefer escalation when uncertain. Example: "
-            '{"intent":"routine","complexity":"low","required_capabilities":[],"sensitivity":"public",'
-            '"confidence":0.90,"recommended_tier":"local","rationale_summary":"Short low-risk request."}'
+            "the request. Classify it only. Output exactly one JSON object with exactly these keys: route_risk, "
+            "needs_escalation, confidence. route_risk must be routine, complex, or unknown. needs_escalation "
+            "must be true for complex or uncertain requests. confidence is a number from 0 to 1. Be conservative "
+            "and prefer escalation when uncertain. Example: "
+            '{"route_risk":"routine","needs_escalation":false,"confidence":0.90}'
         )
         request_text = "\n".join(
             f"{message.get('role', 'message').upper()}: {message.get('content', '')}" for message in messages
@@ -123,6 +138,6 @@ class LocalClassifier:
                 parsed = json.loads(cleaned)
             else:
                 parsed = content
-            return RoutingDecision.model_validate(parsed)
+            return RiskDecision.model_validate(parsed)
         except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError, ValidationError) as exc:
             raise ClassificationError(f"local classifier failed: {type(exc).__name__}") from exc

@@ -34,6 +34,7 @@ class RouteAudit(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     trace_id: str = Field(pattern=r"^route-")
+    route_risk: str = "unknown"
     intent: str
     complexity: str
     confidence: float

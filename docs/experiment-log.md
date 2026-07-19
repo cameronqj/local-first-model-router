@@ -62,3 +62,52 @@ file. Add reproducible aggregate results here after a live experiment.
   and [`eval/results/qwen3-1.7b-q4_k_m-512.json`](../eval/results/qwen3-1.7b-q4_k_m-512.json).
 
 This is a small synthetic classifier fixture, not a model-quality leaderboard.
+
+## 2026-07-18 — Reduced-risk 60-case comparison
+
+The fixture was expanded to 60 balanced synthetic cases: 20 routine, 20
+complex, and 20 unknown/ambiguous. The classifier output was reduced to the
+three-field risk signal `route_risk`, `needs_escalation`, and `confidence`.
+All-case accuracy includes schema failures; unsafe de-escalation is the share
+of expected complex/unknown cases predicted as routine or not requiring
+escalation.
+
+| Model and endpoint | Schema-valid | Accuracy all / valid | Unsafe de-escalation | Abstention | p50 / p95 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Qwen3-0.6B Q8, `:8080` | 60/60 (100%) | 38.33% / 38.33% | 92.5% (37/40) | 0% | 314.69 / 352.48 ms |
+| Qwen3-1.7B Q4, `:8801` | 60/60 (100%) | 58.33% / 58.33% | 60% (24/40) | 8.33% (5/60) | 385.20 / 399.80 ms |
+
+The 1.7B model improves this fixture's accuracy but remains unsafe as a direct
+routing authority. The 0.6B model is especially unsafe because it predicts
+`routine` for every unknown case and most complex cases. The result supports a
+deterministic-first policy with the local model limited to ambiguous requests;
+low confidence and unknown results must escalate.
+
+Artifacts: [`qwen3-0.6b-q8_0-60.json`](../eval/results/qwen3-0.6b-q8_0-60.json)
+and [`qwen3-1.7b-q4_k_m-60.json`](../eval/results/qwen3-1.7b-q4_k_m-60.json).
+
+## 2026-07-18 — EmbeddingGemma prototype
+
+`embeddinggemma-300m-qat-Q8_0.gguf` at `http://127.0.0.1:8803/v1` was tested
+with fixed routine/complex/unknown prototype descriptions and cosine
+similarity. All 60 embedding requests succeeded. Accuracy was 58.33%, unsafe
+de-escalation was 2.5% (1/40), abstention was 13.33% (8/60), and p50/p95
+latency was 7.87/9.79 ms. Schema validity is not applicable because the model
+does not generate a routing object.
+
+This is a zero-shot prototype baseline, not a tuned semantic classifier. It is
+promising as a fast advisory signal, but the deterministic policy remains
+authoritative and the fixture is too small to establish general capability.
+
+Artifact: [`embeddinggemma-300m-q8_0-60.json`](../eval/results/embeddinggemma-300m-q8_0-60.json).
+
+## 2026-07-18 — FunctionGemma native tool-call probe
+
+`functiongemma-270m-it-Q8_0.gguf` at `http://127.0.0.1:8802/v1` returned an
+ordinary chat response, but a forced routing-function request produced no
+OpenAI `tool_calls` array. The endpoint emitted raw function-call syntax in
+assistant content and ended with `finish_reason=length`. This setup is not a
+clean native function-call classifier. The router intentionally does not add
+local-tool-proxy-style protocol repair.
+
+Artifact: [`functiongemma-270m-it-q8_0-probe.json`](../eval/results/functiongemma-270m-it-q8_0-probe.json).

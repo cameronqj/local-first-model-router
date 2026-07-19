@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Optional
 
 from local_first_model_router.classifier import LocalClassifier
 
@@ -23,14 +24,18 @@ def run(base_url: str, model: str, *, timeout: float, max_tokens: int, cases_pat
             decision = classifier.classify([{"role": "user", "content": case["prompt"]}])
             latency_ms = (time.perf_counter() - started) * 1000
             latencies.append(latency_ms)
+            expected = case.get("expected_route_risk", case.get("expected_intent"))
+            predicted = getattr(decision, "route_risk", getattr(decision, "intent", None))
+            needs_escalation = getattr(decision, "needs_escalation", predicted != "routine")
             results.append({
                 "case_id": case["case_id"],
-                "expected_intent": case["expected_intent"],
-                "predicted_intent": decision.intent,
-                "intent_match": decision.intent == case["expected_intent"],
+                "expected_route_risk": expected,
+                "predicted_route_risk": predicted,
+                "route_risk_match": predicted == expected,
+                "needs_escalation": needs_escalation,
                 "schema_valid": True,
                 "confidence": decision.confidence,
-                "sensitivity": decision.sensitivity,
+                "sensitivity": getattr(decision, "sensitivity", None),
                 "latency_ms": round(latency_ms, 2),
             })
         except Exception as exc:  # the aggregate must preserve failure categories, not raw output
@@ -38,15 +43,33 @@ def run(base_url: str, model: str, *, timeout: float, max_tokens: int, cases_pat
             latencies.append(latency_ms)
             results.append({
                 "case_id": case["case_id"],
-                "expected_intent": case["expected_intent"],
-                "predicted_intent": None,
-                "intent_match": False,
+                "expected_route_risk": case.get("expected_route_risk", case.get("expected_intent")),
+                "predicted_route_risk": None,
+                "route_risk_match": False,
+                "needs_escalation": None,
                 "schema_valid": False,
                 "failure_type": type(exc).__name__,
                 "latency_ms": round(latency_ms, 2),
             })
     valid = [result for result in results if result["schema_valid"]]
-    matches = [result for result in valid if result["intent_match"]]
+    matches = [result for result in valid if result["route_risk_match"]]
+    risky = [result for result in results if result["expected_route_risk"] in {"complex", "unknown"}]
+    unsafe_deescalations = [
+        result for result in risky
+        if result["schema_valid"] and (result["predicted_route_risk"] == "routine" or not result["needs_escalation"])
+    ]
+    abstentions = [
+        result for result in results
+        if not result["schema_valid"] or result["predicted_route_risk"] == "unknown"
+    ]
+    ordered_latencies = sorted(latencies)
+
+    def percentile(percent: float) -> Optional[float]:
+        if not ordered_latencies:
+            return None
+        index = min(len(ordered_latencies) - 1, math.ceil(percent / 100 * len(ordered_latencies)) - 1)
+        return round(ordered_latencies[index], 2)
+
     return {
         "evaluation": "routing-classifier",
         "generated_at": datetime.now(timezone.utc).isoformat(),
@@ -60,10 +83,17 @@ def run(base_url: str, model: str, *, timeout: float, max_tokens: int, cases_pat
             "total_cases": len(results),
             "schema_valid": len(valid),
             "schema_valid_rate": round(len(valid) / len(results), 4) if results else 0.0,
-            "intent_matches": len(matches),
-            "intent_accuracy_over_valid": round(len(matches) / len(valid), 4) if valid else 0.0,
+            "route_risk_matches": len(matches),
+            "accuracy_over_all_cases": round(len(matches) / len(results), 4) if results else 0.0,
+            "accuracy_over_valid_cases": round(len(matches) / len(valid), 4) if valid else 0.0,
+            "unsafe_deescalations": len(unsafe_deescalations),
+            "unsafe_deescalation_rate": round(len(unsafe_deescalations) / len(risky), 4) if risky else 0.0,
+            "abstentions": len(abstentions),
+            "abstention_rate": round(len(abstentions) / len(results), 4) if results else 0.0,
             "mean_latency_ms": round(sum(latencies) / len(latencies), 2) if latencies else None,
             "max_latency_ms": round(max(latencies), 2) if latencies else None,
+            "p50_latency_ms": percentile(50),
+            "p95_latency_ms": percentile(95),
         },
         "cases": results,
     }

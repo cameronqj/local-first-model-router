@@ -18,7 +18,28 @@ python3 eval/run_classifier_eval.py \
   --output eval/results/my-model.json
 ```
 
-Compare `schema_valid_rate` before interpreting intent accuracy. A model that
-does not produce schema-valid classifications is not ready to be trusted as the
-primary classifier. Results are evidence for this fixture only, not a universal
+The result reports schema-valid rate, accuracy over all cases, accuracy over
+valid cases, unsafe-de-escalation rate, abstention rate, and p50/p95 latency.
+Compare `schema_valid_rate` before interpreting accuracy. A model that does not
+produce schema-valid classifications is not ready to be trusted as the primary
+classifier. Results are evidence for this fixture only, not a universal
 model-quality ranking.
+
+## Embedding prototype experiment
+
+An embedding model can be evaluated without asking it to generate JSON. The
+prototype runner embeds three short, fixed descriptions for `routine`,
+`complex`, and `unknown`, then assigns each fixture case to the nearest
+prototype by cosine similarity:
+
+```bash
+python3 eval/run_embedding_eval.py \
+  --base-url http://127.0.0.1:8803/v1 \
+  --model 'embeddinggemma-300m-qat-Q8_0.gguf' \
+  --output eval/results/my-embedding-model.json
+```
+
+For this experiment, schema validation is `not_applicable`; the report instead
+contains embedding request success rate, accuracy, unsafe de-escalation,
+abstention, and latency. This is a zero-shot prototype baseline, not a tuned
+semantic router or evidence of universal embedding quality.

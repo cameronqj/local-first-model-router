@@ -41,6 +41,17 @@ intelligent, that a provider is interchangeable, or that routing improves
 end-to-end task success. Model metadata is descriptive; capabilities must be
 declared or measured explicitly, and performance probes do not claim quality.
 
+### Current local evidence
+
+On the checked-in 60-case synthetic fixture, Qwen3-0.6B Q8 produced valid JSON
+on 60/60 cases but had 38.33% all-case accuracy and 92.5% unsafe
+de-escalation. Qwen3-1.7B Q4 reached 58.33% accuracy and 60% unsafe
+de-escalation. EmbeddingGemma 300M reached 58.33% accuracy with 2.5% unsafe
+de-escalation and p50/p95 latency of 7.87/9.79 ms in a zero-shot prototype
+experiment. These are fixture-specific measurements, not model rankings or
+quality guarantees. See the [experiment log](docs/experiment-log.md) and
+redacted [evaluation artifacts](eval/results/).
+
 Initial build tracking: [GitHub Issue #1](https://github.com/cameronqj/local-first-model-router/issues/1).
 
 ## Quick start
@@ -72,6 +83,12 @@ enabled model inventories, keeps authenticated HTTP clients for backend requests
 and exposes the OpenAI-compatible surface until the process receives its normal
 shutdown signal. The example providers are disabled until you replace their
 URLs/models and set `enabled` to `true`.
+
+The local model is selected by configuration, not by model-name intelligence
+ranking: `local.model` pins an ID when present; otherwise the first discovered
+loaded or sleeping local model is used. The classifier is separately pinned by
+`classifier.model` and defaults to the local model. Discovery metadata is only
+descriptive, so capability requirements still have to be declared or measured.
 
 Basic sanitized route logging is enabled by default for `serve`: route events
 are written as JSONL to `router-audit.jsonl` and emitted at INFO level. The log

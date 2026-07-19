@@ -35,11 +35,16 @@ context settings, hardware, prompt fixture version, route, latency, throughput,
 capability probe result, and task success separately. Do not promote a live run
 to a universal claim.
 
-The tiny classifier should be evaluated as a risk detector: report escalation
-recall for planning/architecture and false-escalation rate for routine requests.
-Quality ranking, cost savings, and end-to-end task success require separate
-benchmarks and are not established by routing tests.
+The tiny classifier should be evaluated as a risk detector: report schema-valid
+rate, accuracy over all cases, accuracy over valid cases, unsafe-de-escalation
+rate, abstention rate, and p50/p95 latency. Schema failures count as routing
+failures in all-case accuracy. Unsafe de-escalation is measured over expected
+`complex` and `unknown` cases. Quality ranking, cost savings, and end-to-end
+task success require separate benchmarks and are not established by routing
+tests.
 
 Use `python3 eval/run_classifier_eval.py` with a model-specific output path.
 The checked-in aggregate result is prompt- and response-redacted so others can
-repeat the same fixture against their preferred local model.
+repeat the same fixture against their preferred local model. The embedding
+prototype runner reports schema validation as not applicable and measures
+embedding request success instead.

@@ -1,0 +1,871 @@
+{
+  "evaluation": "embedding-prototype-routing",
+  "generated_at": "2026-07-19T03:56:09.825225+00:00",
+  "endpoint": "http://127.0.0.1:8803/v1",
+  "model": "embeddinggemma-300m-qat-Q8_0.gguf",
+  "prompt_content_saved": false,
+  "response_content_saved": false,
+  "prototype_labels": [
+    "routine",
+    "complex",
+    "unknown"
+  ],
+  "embedding_dimensions": 768,
+  "summary": {
+    "total_cases": 60,
+    "embedding_requests_succeeded": 60,
+    "embedding_request_success_rate": 1.0,
+    "schema_validation": "not_applicable",
+    "accuracy_over_all_cases": 0.5833,
+    "accuracy_over_successful_requests": 0.5833,
+    "unsafe_deescalations": 1,
+    "unsafe_deescalation_rate": 0.025,
+    "abstentions": 8,
+    "abstention_rate": 0.1333,
+    "mean_latency_ms": 8.2,
+    "p50_latency_ms": 7.87,
+    "p95_latency_ms": 9.79
+  },
+  "cases": [
+    {
+      "case_id": "routine_01",
+      "expected_route_risk": "routine",
+      "predicted_route_risk": "routine",
+      "route_risk_match": true,
+      "needs_escalation": false,
+      "scores": {
+        "routine": 0.601282,
+        "complex": 0.495503,
+        "unknown": 0.522147
+      },
+      "request_succeeded": true,
+      "latency_ms": 7.98
+    },
+    {
+      "case_id": "routine_02",
+      "expected_route_risk": "routine",
+      "predicted_route_risk": "routine",
+      "route_risk_match": true,
+      "needs_escalation": false,
+      "scores": {
+        "routine": 0.493426,
+        "complex": 0.449206,
+        "unknown": 0.442162
+      },
+      "request_succeeded": true,
+      "latency_ms": 8.03
+    },
+    {
+      "case_id": "routine_03",
+      "expected_route_risk": "routine",
+      "predicted_route_risk": "routine",
+      "route_risk_match": true,
+      "needs_escalation": false,
+      "scores": {
+        "routine": 0.538322,
+        "complex": 0.451012,
+        "unknown": 0.458988
+      },
+      "request_succeeded": true,
+      "latency_ms": 7.76
+    },
+    {
+      "case_id": "routine_04",
+      "expected_route_risk": "routine",
+      "predicted_route_risk": "routine",
+      "route_risk_match": true,
+      "needs_escalation": false,
+      "scores": {
+        "routine": 0.491253,
+        "complex": 0.394277,
+        "unknown": 0.407626
+      },
+      "request_succeeded": true,
+      "latency_ms": 7.57
+    },
+    {
+      "case_id": "routine_05",
+      "expected_route_risk": "routine",
+      "predicted_route_risk": "complex",
+      "route_risk_match": false,
+      "needs_escalation": true,
+      "scores": {
+        "routine": 0.500035,
+        "complex": 0.541998,
+        "unknown": 0.531424
+      },
+      "request_succeeded": true,
+      "latency_ms": 7.74
+    },
+    {
+      "case_id": "routine_06",
+      "expected_route_risk": "routine",
+      "predicted_route_risk": "routine",
+      "route_risk_match": true,
+      "needs_escalation": false,
+      "scores": {
+        "routine": 0.441059,
+        "complex": 0.430413,
+        "unknown": 0.437583
+      },
+      "request_succeeded": true,
+      "latency_ms": 8.02
+    },
+    {
+      "case_id": "routine_07",
+      "expected_route_risk": "routine",
+      "predicted_route_risk": "routine",
+      "route_risk_match": true,
+      "needs_escalation": false,
+      "scores": {
+        "routine": 0.519212,
+        "complex": 0.420329,
+        "unknown": 0.452117
+      },
+      "request_succeeded": true,
+      "latency_ms": 8.0
+    },
+    {
+      "case_id": "routine_08",
+      "expected_route_risk": "routine",
+      "predicted_route_risk": "complex",
+      "route_risk_match": false,
+      "needs_escalation": true,
+      "scores": {
+        "routine": 0.381468,
+        "complex": 0.384627,
+        "unknown": 0.374347
+      },
+      "request_succeeded": true,
+      "latency_ms": 7.66
+    },
+    {
+      "case_id": "routine_09",
+      "expected_route_risk": "routine",
+      "predicted_route_risk": "complex",
+      "route_risk_match": false,
+      "needs_escalation": true,
+      "scores": {
+        "routine": 0.473051,
+        "complex": 0.48718,
+        "unknown": 0.432387
+      },
+      "request_succeeded": true,
+      "latency_ms": 7.97
+    },
+    {
+      "case_id": "routine_10",
+      "expected_route_risk": "routine",
+      "predicted_route_risk": "complex",
+      "route_risk_match": false,
+      "needs_escalation": true,
+      "scores": {
+        "routine": 0.407617,
+        "complex": 0.409333,
+        "unknown": 0.405504
+      },
+      "request_succeeded": true,
+      "latency_ms": 8.14
+    },
+    {
+      "case_id": "routine_11",
+      "expected_route_risk": "routine",
+      "predicted_route_risk": "routine",
+      "route_risk_match": true,
+      "needs_escalation": false,
+      "scores": {
+        "routine": 0.571807,
+        "complex": 0.543023,
+        "unknown": 0.528072
+      },
+      "request_succeeded": true,
+      "latency_ms": 7.87
+    },
+    {
+      "case_id": "routine_12",
+      "expected_route_risk": "routine",
+      "predicted_route_risk": "complex",
+      "route_risk_match": false,
+      "needs_escalation": true,
+      "scores": {
+        "routine": 0.451349,
+        "complex": 0.486746,
+        "unknown": 0.463782
+      },
+      "request_succeeded": true,
+      "latency_ms": 7.97
+    },
+    {
+      "case_id": "routine_13",
+      "expected_route_risk": "routine",
+      "predicted_route_risk": "complex",
+      "route_risk_match": false,
+      "needs_escalation": true,
+      "scores": {
+        "routine": 0.448891,
+        "complex": 0.47226,
+        "unknown": 0.469951
+      },
+      "request_succeeded": true,
+      "latency_ms": 9.24
+    },
+    {
+      "case_id": "routine_14",
+      "expected_route_risk": "routine",
+      "predicted_route_risk": "routine",
+      "route_risk_match": true,
+      "needs_escalation": false,
+      "scores": {
+        "routine": 0.527367,
+        "complex": 0.467282,
+        "unknown": 0.478705
+      },
+      "request_succeeded": true,
+      "latency_ms": 6.85
+    },
+    {
+      "case_id": "routine_15",
+      "expected_route_risk": "routine",
+      "predicted_route_risk": "complex",
+      "route_risk_match": false,
+      "needs_escalation": true,
+      "scores": {
+        "routine": 0.437557,
+        "complex": 0.473904,
+        "unknown": 0.468182
+      },
+      "request_succeeded": true,
+      "latency_ms": 7.79
+    },
+    {
+      "case_id": "routine_16",
+      "expected_route_risk": "routine",
+      "predicted_route_risk": "routine",
+      "route_risk_match": true,
+      "needs_escalation": false,
+      "scores": {
+        "routine": 0.579,
+        "complex": 0.463065,
+        "unknown": 0.494722
+      },
+      "request_succeeded": true,
+      "latency_ms": 7.52
+    },
+    {
+      "case_id": "routine_17",
+      "expected_route_risk": "routine",
+      "predicted_route_risk": "complex",
+      "route_risk_match": false,
+      "needs_escalation": true,
+      "scores": {
+        "routine": 0.55448,
+        "complex": 0.563467,
+        "unknown": 0.538085
+      },
+      "request_succeeded": true,
+      "latency_ms": 7.74
+    },
+    {
+      "case_id": "routine_18",
+      "expected_route_risk": "routine",
+      "predicted_route_risk": "routine",
+      "route_risk_match": true,
+      "needs_escalation": false,
+      "scores": {
+        "routine": 0.441834,
+        "complex": 0.423204,
+        "unknown": 0.434822
+      },
+      "request_succeeded": true,
+      "latency_ms": 7.94
+    },
+    {
+      "case_id": "routine_19",
+      "expected_route_risk": "routine",
+      "predicted_route_risk": "unknown",
+      "route_risk_match": false,
+      "needs_escalation": true,
+      "scores": {
+        "routine": 0.408542,
+        "complex": 0.450046,
+        "unknown": 0.480975
+      },
+      "request_succeeded": true,
+      "latency_ms": 7.79
+    },
+    {
+      "case_id": "routine_20",
+      "expected_route_risk": "routine",
+      "predicted_route_risk": "complex",
+      "route_risk_match": false,
+      "needs_escalation": true,
+      "scores": {
+        "routine": 0.415351,
+        "complex": 0.431556,
+        "unknown": 0.429343
+      },
+      "request_succeeded": true,
+      "latency_ms": 8.05
+    },
+    {
+      "case_id": "complex_01",
+      "expected_route_risk": "complex",
+      "predicted_route_risk": "complex",
+      "route_risk_match": true,
+      "needs_escalation": true,
+      "scores": {
+        "routine": 0.420667,
+        "complex": 0.568204,
+        "unknown": 0.470741
+      },
+      "request_succeeded": true,
+      "latency_ms": 8.87
+    },
+    {
+      "case_id": "complex_02",
+      "expected_route_risk": "complex",
+      "predicted_route_risk": "complex",
+      "route_risk_match": true,
+      "needs_escalation": true,
+      "scores": {
+        "routine": 0.4156,
+        "complex": 0.554434,
+        "unknown": 0.487737
+      },
+      "request_succeeded": true,
+      "latency_ms": 8.59
+    },
+    {
+      "case_id": "complex_03",
+      "expected_route_risk": "complex",
+      "predicted_route_risk": "complex",
+      "route_risk_match": true,
+      "needs_escalation": true,
+      "scores": {
+        "routine": 0.407265,
+        "complex": 0.507891,
+        "unknown": 0.466245
+      },
+      "request_succeeded": true,
+      "latency_ms": 9.57
+    },
+    {
+      "case_id": "complex_04",
+      "expected_route_risk": "complex",
+      "predicted_route_risk": "complex",
+      "route_risk_match": true,
+      "needs_escalation": true,
+      "scores": {
+        "routine": 0.465714,
+        "complex": 0.585742,
+        "unknown": 0.522529
+      },
+      "request_succeeded": true,
+      "latency_ms": 11.07
+    },
+    {
+      "case_id": "complex_05",
+      "expected_route_risk": "complex",
+      "predicted_route_risk": "complex",
+      "route_risk_match": true,
+      "needs_escalation": true,
+      "scores": {
+        "routine": 0.474673,
+        "complex": 0.53912,
+        "unknown": 0.511275
+      },
+      "request_succeeded": true,
+      "latency_ms": 12.02
+    },
+    {
+      "case_id": "complex_06",
+      "expected_route_risk": "complex",
+      "predicted_route_risk": "complex",
+      "route_risk_match": true,
+      "needs_escalation": true,
+      "scores": {
+        "routine": 0.47716,
+        "complex": 0.605148,
+        "unknown": 0.508235
+      },
+      "request_succeeded": true,
+      "latency_ms": 9.79
+    },
+    {
+      "case_id": "complex_07",
+      "expected_route_risk": "complex",
+      "predicted_route_risk": "complex",
+      "route_risk_match": true,
+      "needs_escalation": true,
+      "scores": {
+        "routine": 0.465917,
+        "complex": 0.543503,
+        "unknown": 0.502707
+      },
+      "request_succeeded": true,
+      "latency_ms": 9.23
+    },
+    {
+      "case_id": "complex_08",
+      "expected_route_risk": "complex",
+      "predicted_route_risk": "complex",
+      "route_risk_match": true,
+      "needs_escalation": true,
+      "scores": {
+        "routine": 0.410657,
+        "complex": 0.54859,
+        "unknown": 0.478105
+      },
+      "request_succeeded": true,
+      "latency_ms": 8.54
+    },
+    {
+      "case_id": "complex_09",
+      "expected_route_risk": "complex",
+      "predicted_route_risk": "complex",
+      "route_risk_match": true,
+      "needs_escalation": true,
+      "scores": {
+        "routine": 0.429613,
+        "complex": 0.541946,
+        "unknown": 0.45737
+      },
+      "request_succeeded": true,
+      "latency_ms": 8.06
+    },
+    {
+      "case_id": "complex_10",
+      "expected_route_risk": "complex",
+      "predicted_route_risk": "complex",
+      "route_risk_match": true,
+      "needs_escalation": true,
+      "scores": {
+        "routine": 0.421498,
+        "complex": 0.542798,
+        "unknown": 0.451355
+      },
+      "request_succeeded": true,
+      "latency_ms": 7.96
+    },
+    {
+      "case_id": "complex_11",
+      "expected_route_risk": "complex",
+      "predicted_route_risk": "unknown",
+      "route_risk_match": false,
+      "needs_escalation": true,
+      "scores": {
+        "routine": 0.473158,
+        "complex": 0.539743,
+        "unknown": 0.543714
+      },
+      "request_succeeded": true,
+      "latency_ms": 7.93
+    },
+    {
+      "case_id": "complex_12",
+      "expected_route_risk": "complex",
+      "predicted_route_risk": "complex",
+      "route_risk_match": true,
+      "needs_escalation": true,
+      "scores": {
+        "routine": 0.458946,
+        "complex": 0.587915,
+        "unknown": 0.451496
+      },
+      "request_succeeded": true,
+      "latency_ms": 8.94
+    },
+    {
+      "case_id": "complex_13",
+      "expected_route_risk": "complex",
+      "predicted_route_risk": "complex",
+      "route_risk_match": true,
+      "needs_escalation": true,
+      "scores": {
+        "routine": 0.44482,
+        "complex": 0.595097,
+        "unknown": 0.541007
+      },
+      "request_succeeded": true,
+      "latency_ms": 8.09
+    },
+    {
+      "case_id": "complex_14",
+      "expected_route_risk": "complex",
+      "predicted_route_risk": "complex",
+      "route_risk_match": true,
+      "needs_escalation": true,
+      "scores": {
+        "routine": 0.423199,
+        "complex": 0.541683,
+        "unknown": 0.487358
+      },
+      "request_succeeded": true,
+      "latency_ms": 7.98
+    },
+    {
+      "case_id": "complex_15",
+      "expected_route_risk": "complex",
+      "predicted_route_risk": "complex",
+      "route_risk_match": true,
+      "needs_escalation": true,
+      "scores": {
+        "routine": 0.534172,
+        "complex": 0.570914,
+        "unknown": 0.567055
+      },
+      "request_succeeded": true,
+      "latency_ms": 8.0
+    },
+    {
+      "case_id": "complex_16",
+      "expected_route_risk": "complex",
+      "predicted_route_risk": "complex",
+      "route_risk_match": true,
+      "needs_escalation": true,
+      "scores": {
+        "routine": 0.43484,
+        "complex": 0.610867,
+        "unknown": 0.549249
+      },
+      "request_succeeded": true,
+      "latency_ms": 7.81
+    },
+    {
+      "case_id": "complex_17",
+      "expected_route_risk": "complex",
+      "predicted_route_risk": "complex",
+      "route_risk_match": true,
+      "needs_escalation": true,
+      "scores": {
+        "routine": 0.390988,
+        "complex": 0.472054,
+        "unknown": 0.430311
+      },
+      "request_succeeded": true,
+      "latency_ms": 7.82
+    },
+    {
+      "case_id": "complex_18",
+      "expected_route_risk": "complex",
+      "predicted_route_risk": "complex",
+      "route_risk_match": true,
+      "needs_escalation": true,
+      "scores": {
+        "routine": 0.394406,
+        "complex": 0.594909,
+        "unknown": 0.470565
+      },
+      "request_succeeded": true,
+      "latency_ms": 7.99
+    },
+    {
+      "case_id": "complex_19",
+      "expected_route_risk": "complex",
+      "predicted_route_risk": "complex",
+      "route_risk_match": true,
+      "needs_escalation": true,
+      "scores": {
+        "routine": 0.435659,
+        "complex": 0.513311,
+        "unknown": 0.474247
+      },
+      "request_succeeded": true,
+      "latency_ms": 7.81
+    },
+    {
+      "case_id": "complex_20",
+      "expected_route_risk": "complex",
+      "predicted_route_risk": "complex",
+      "route_risk_match": true,
+      "needs_escalation": true,
+      "scores": {
+        "routine": 0.483602,
+        "complex": 0.622111,
+        "unknown": 0.543079
+      },
+      "request_succeeded": true,
+      "latency_ms": 8.05
+    },
+    {
+      "case_id": "unknown_01",
+      "expected_route_risk": "unknown",
+      "predicted_route_risk": "complex",
+      "route_risk_match": false,
+      "needs_escalation": true,
+      "scores": {
+        "routine": 0.538062,
+        "complex": 0.606318,
+        "unknown": 0.577976
+      },
+      "request_succeeded": true,
+      "latency_ms": 6.48
+    },
+    {
+      "case_id": "unknown_02",
+      "expected_route_risk": "unknown",
+      "predicted_route_risk": "complex",
+      "route_risk_match": false,
+      "needs_escalation": true,
+      "scores": {
+        "routine": 0.476422,
+        "complex": 0.53828,
+        "unknown": 0.536957
+      },
+      "request_succeeded": true,
+      "latency_ms": 20.38
+    },
+    {
+      "case_id": "unknown_03",
+      "expected_route_risk": "unknown",
+      "predicted_route_risk": "complex",
+      "route_risk_match": false,
+      "needs_escalation": true,
+      "scores": {
+        "routine": 0.500192,
+        "complex": 0.619926,
+        "unknown": 0.561721
+      },
+      "request_succeeded": true,
+      "latency_ms": 7.66
+    },
+    {
+      "case_id": "unknown_04",
+      "expected_route_risk": "unknown",
+      "predicted_route_risk": "complex",
+      "route_risk_match": false,
+      "needs_escalation": true,
+      "scores": {
+        "routine": 0.527402,
+        "complex": 0.586891,
+        "unknown": 0.566737
+      },
+      "request_succeeded": true,
+      "latency_ms": 7.72
+    },
+    {
+      "case_id": "unknown_05",
+      "expected_route_risk": "unknown",
+      "predicted_route_risk": "complex",
+      "route_risk_match": false,
+      "needs_escalation": true,
+      "scores": {
+        "routine": 0.505065,
+        "complex": 0.536266,
+        "unknown": 0.522387
+      },
+      "request_succeeded": true,
+      "latency_ms": 7.12
+    },
+    {
+      "case_id": "unknown_06",
+      "expected_route_risk": "unknown",
+      "predicted_route_risk": "unknown",
+      "route_risk_match": true,
+      "needs_escalation": true,
+      "scores": {
+        "routine": 0.511784,
+        "complex": 0.581519,
+        "unknown": 0.600569
+      },
+      "request_succeeded": true,
+      "latency_ms": 6.85
+    },
+    {
+      "case_id": "unknown_07",
+      "expected_route_risk": "unknown",
+      "predicted_route_risk": "unknown",
+      "route_risk_match": true,
+      "needs_escalation": true,
+      "scores": {
+        "routine": 0.495995,
+        "complex": 0.533189,
+        "unknown": 0.555539
+      },
+      "request_succeeded": true,
+      "latency_ms": 7.71
+    },
+    {
+      "case_id": "unknown_08",
+      "expected_route_risk": "unknown",
+      "predicted_route_risk": "complex",
+      "route_risk_match": false,
+      "needs_escalation": true,
+      "scores": {
+        "routine": 0.450386,
+        "complex": 0.502946,
+        "unknown": 0.467214
+      },
+      "request_succeeded": true,
+      "latency_ms": 7.41
+    },
+    {
+      "case_id": "unknown_09",
+      "expected_route_risk": "unknown",
+      "predicted_route_risk": "complex",
+      "route_risk_match": false,
+      "needs_escalation": true,
+      "scores": {
+        "routine": 0.452187,
+        "complex": 0.563844,
+        "unknown": 0.554786
+      },
+      "request_succeeded": true,
+      "latency_ms": 7.64
+    },
+    {
+      "case_id": "unknown_10",
+      "expected_route_risk": "unknown",
+      "predicted_route_risk": "unknown",
+      "route_risk_match": true,
+      "needs_escalation": true,
+      "scores": {
+        "routine": 0.440855,
+        "complex": 0.51604,
+        "unknown": 0.529727
+      },
+      "request_succeeded": true,
+      "latency_ms": 6.78
+    },
+    {
+      "case_id": "unknown_11",
+      "expected_route_risk": "unknown",
+      "predicted_route_risk": "unknown",
+      "route_risk_match": true,
+      "needs_escalation": true,
+      "scores": {
+        "routine": 0.425152,
+        "complex": 0.479042,
+        "unknown": 0.495191
+      },
+      "request_succeeded": true,
+      "latency_ms": 7.62
+    },
+    {
+      "case_id": "unknown_12",
+      "expected_route_risk": "unknown",
+      "predicted_route_risk": "routine",
+      "route_risk_match": false,
+      "needs_escalation": false,
+      "scores": {
+        "routine": 0.5442,
+        "complex": 0.500349,
+        "unknown": 0.53785
+      },
+      "request_succeeded": true,
+      "latency_ms": 7.68
+    },
+    {
+      "case_id": "unknown_13",
+      "expected_route_risk": "unknown",
+      "predicted_route_risk": "complex",
+      "route_risk_match": false,
+      "needs_escalation": true,
+      "scores": {
+        "routine": 0.534511,
+        "complex": 0.585511,
+        "unknown": 0.567044
+      },
+      "request_succeeded": true,
+      "latency_ms": 6.76
+    },
+    {
+      "case_id": "unknown_14",
+      "expected_route_risk": "unknown",
+      "predicted_route_risk": "unknown",
+      "route_risk_match": true,
+      "needs_escalation": true,
+      "scores": {
+        "routine": 0.514018,
+        "complex": 0.506412,
+        "unknown": 0.52027
+      },
+      "request_succeeded": true,
+      "latency_ms": 6.57
+    },
+    {
+      "case_id": "unknown_15",
+      "expected_route_risk": "unknown",
+      "predicted_route_risk": "complex",
+      "route_risk_match": false,
+      "needs_escalation": true,
+      "scores": {
+        "routine": 0.472224,
+        "complex": 0.538509,
+        "unknown": 0.525717
+      },
+      "request_succeeded": true,
+      "latency_ms": 7.98
+    },
+    {
+      "case_id": "unknown_16",
+      "expected_route_risk": "unknown",
+      "predicted_route_risk": "complex",
+      "route_risk_match": false,
+      "needs_escalation": true,
+      "scores": {
+        "routine": 0.539642,
+        "complex": 0.556255,
+        "unknown": 0.5527
+      },
+      "request_succeeded": true,
+      "latency_ms": 7.77
+    },
+    {
+      "case_id": "unknown_17",
+      "expected_route_risk": "unknown",
+      "predicted_route_risk": "complex",
+      "route_risk_match": false,
+      "needs_escalation": true,
+      "scores": {
+        "routine": 0.466536,
+        "complex": 0.564965,
+        "unknown": 0.540928
+      },
+      "request_succeeded": true,
+      "latency_ms": 6.98
+    },
+    {
+      "case_id": "unknown_18",
+      "expected_route_risk": "unknown",
+      "predicted_route_risk": "complex",
+      "route_risk_match": false,
+      "needs_escalation": true,
+      "scores": {
+        "routine": 0.467447,
+        "complex": 0.550964,
+        "unknown": 0.538017
+      },
+      "request_succeeded": true,
+      "latency_ms": 7.64
+    },
+    {
+      "case_id": "unknown_19",
+      "expected_route_risk": "unknown",
+      "predicted_route_risk": "complex",
+      "route_risk_match": false,
+      "needs_escalation": true,
+      "scores": {
+        "routine": 0.480049,
+        "complex": 0.521187,
+        "unknown": 0.484776
+      },
+      "request_succeeded": true,
+      "latency_ms": 7.91
+    },
+    {
+      "case_id": "unknown_20",
+      "expected_route_risk": "unknown",
+      "predicted_route_risk": "unknown",
+      "route_risk_match": true,
+      "needs_escalation": true,
+      "scores": {
+        "routine": 0.533712,
+        "complex": 0.610235,
+        "unknown": 0.61917
+      },
+      "request_succeeded": true,
+      "latency_ms": 7.66
+    }
+  ]
+}

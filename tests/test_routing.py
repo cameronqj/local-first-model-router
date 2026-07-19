@@ -1,5 +1,5 @@
 from local_first_model_router.audit import AuditRecorder
-from local_first_model_router.classifier import FakeClassifier, RoutingDecision
+from local_first_model_router.classifier import FakeClassifier, RiskDecision, RoutingDecision
 from local_first_model_router.errors import ClassificationError, NoSafeBackendError
 from local_first_model_router.policy import RouterPolicy
 from local_first_model_router.routing import Router
@@ -99,3 +99,29 @@ def test_route_has_trace_and_redaction(local_backend, remote_backend):
     assert plan.trace_id.startswith("route-")
     assert event is not None
     assert "secret-value" not in event.model_dump_json()
+
+
+def test_obvious_request_does_not_call_classifier(local_backend, remote_backend):
+    classifier = FakeClassifier(RiskDecision(route_risk="complex", needs_escalation=True, confidence=0.99))
+    router = Router(backends=[local_backend, remote_backend], classifier=classifier, policy=RouterPolicy(allow_remote=True))
+    plan = router.route([{"role": "user", "content": "What is 2 + 2?"}])
+    assert plan.route_risk == "routine"
+    assert classifier.calls == 0
+
+
+def test_ambiguous_short_request_calls_classifier(local_backend, remote_backend):
+    classifier = FakeClassifier(RiskDecision(route_risk="unknown", needs_escalation=True, confidence=0.4))
+    router = Router(backends=[local_backend, remote_backend], classifier=classifier, policy=RouterPolicy(allow_remote=True))
+    plan = router.route([{"role": "user", "content": "Help me with this."}])
+    assert plan.route_risk == "unknown"
+    assert plan.selected_tier == "premium_remote"
+    assert classifier.calls == 1
+
+
+def test_ambiguous_request_uses_reduced_risk_signal(local_backend, remote_backend):
+    classifier = FakeClassifier(RiskDecision(route_risk="complex", needs_escalation=True, confidence=0.88))
+    router = Router(backends=[local_backend, remote_backend], classifier=classifier, policy=RouterPolicy(allow_remote=True))
+    plan = router.route([{"role": "user", "content": "Please evaluate this situation and decide what should happen next. " * 8}])
+    assert plan.route_risk == "complex"
+    assert plan.selected_tier == "premium_remote"
+    assert classifier.calls == 1

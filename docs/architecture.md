@@ -12,7 +12,9 @@ local-first-model-router
           |
           +--> direct tiny local classifier (advisory)
           |
-          +--> validated RoutingDecision
+          +--> validated advisory RiskDecision
+                    |
+                    +--> normalized internal RoutingDecision
           |
           +--> deterministic backend selection + sanitized audit
                     |
@@ -32,7 +34,10 @@ local-first-model-router
 - `catalog.py` owns normalized descriptive metadata, cache age, and llama.cpp
   discovery. It does not infer model quality from IDs.
 - `classifier.py` owns the strict local classifier contract and bounded direct
-  HTTP call. The classifier has no tools and never targets this router.
+  HTTP call. The preferred contract is a small `RiskDecision` containing only
+  `route_risk`, `needs_escalation`, and `confidence`; the router derives
+  capabilities and sensitivity outside the model. The classifier has no tools
+  and never targets this router.
 - `routing.py` owns fast paths, classifier fallback, capability filtering,
   privacy, health, override precedence, and backend selection.
 - `policy.py` owns reusable privacy and policy predicates.
@@ -47,7 +52,7 @@ local-first-model-router
 3. Required capability checks against explicit declared/measured fields.
 4. Backend health and loaded/sleeping availability.
 5. Deterministic fast-path classification.
-6. Direct local classifier classification.
+6. Direct local classifier classification only when the request is ambiguous.
 7. Confidence threshold and safe escalation.
 8. Configured cost/latency/quality tier policy and bounded fallback.
 
@@ -76,6 +81,11 @@ model pin, and an `api_key_env` reference. Secret values are resolved only from
 the process environment or a gitignored `.env`; they are never stored in the
 JSON config, catalog, or route audit. The runtime can carry multiple cheap and
 premium providers without provider-specific CLI flags.
+
+For local selection, `local.model` is an explicit model pin. If it is omitted,
+the first discovered local model with `loaded` or `sleeping` status is selected.
+The classifier has its own `classifier.model` pin and otherwise uses the local
+model. No model name is treated as an intelligence ranking.
 
 Persistent serving writes sanitized route events to a local JSONL file by
 default. Debug mode increases operational diagnostics only; it does not enable

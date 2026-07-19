@@ -39,11 +39,17 @@ class RouterService:
         requested_model = body.get("model") if isinstance(body.get("model"), str) else None
         router_options = body.get("router") if isinstance(body.get("router"), dict) else {}
         requested_provider = body.get("provider") if isinstance(body.get("provider"), str) else router_options.get("provider")
+        required_capabilities = list(router_options.get("required_capabilities", []))
+        if body.get("tools"):
+            required_capabilities.append("tool_call")
+        if body.get("response_format"):
+            required_capabilities.append("structured_output")
         plan = self.router.route(
             messages,
             requested_model=requested_model,
             requested_provider=requested_provider,
             explicit_sensitivity=router_options.get("sensitivity"),
+            required_capabilities=required_capabilities,
         )
         forwarded = deepcopy(body)
         forwarded["model"] = plan.selected_model

@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict
 
 from .audit import AuditRecorder, RouteAudit, new_trace_id
 from .backends import Backend, BackendTier
-from .classifier import Classifier, RoutingDecision
+from .classifier import Classifier, RiskDecision, RoutingDecision
 from .errors import ClassificationError, NoSafeBackendError
 from .policy import RouterPolicy, infer_sensitivity
 
@@ -18,6 +18,7 @@ class RoutePlan(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     trace_id: str
+    route_risk: str = "unknown"
     backend_name: str
     selected_model: str
     selected_tier: BackendTier
@@ -37,44 +38,76 @@ def _text(messages: Sequence[dict[str, Any]]) -> str:
     return " ".join(parts).lower()
 
 
-def fast_path(messages: Sequence[dict[str, Any]], *, explicit_sensitivity: Optional[str] = None) -> Optional[RoutingDecision]:
+def deterministic_capabilities(messages: Sequence[dict[str, Any]]) -> list[str]:
+    """Derive capability requirements from request structure and explicit words."""
+
+    text = _text(messages)
+    capabilities: set[str] = set()
+    if any(marker in text for marker in ("tool", "function call", "call a function", "use the api")):
+        capabilities.add("tool_call")
+    if any(marker in text for marker in ("json", "schema", "structured output", "extract fields")):
+        capabilities.add("structured_output")
+    if any(marker in text for marker in ("image", "vision", "visual", "screenshot")):
+        capabilities.add("vision")
+    if any(marker in text for marker in ("embedding", "vector representation")):
+        capabilities.add("embedding")
+    if len(text) > 6000 or any(marker in text for marker in ("long context", "entire repository", "full codebase")):
+        capabilities.add("long_context")
+    return sorted(capabilities)
+
+
+def fast_path(
+    messages: Sequence[dict[str, Any]],
+    *,
+    explicit_sensitivity: Optional[str] = None,
+    required_capabilities: Optional[Sequence[str]] = None,
+) -> Optional[RoutingDecision]:
     """Classify obvious cases without spending a call on the local classifier."""
 
     text = _text(messages)
     sensitivity = infer_sensitivity(list(messages), explicit_sensitivity)
+    derived_capabilities = set(deterministic_capabilities(messages)) | set(required_capabilities or ())
     if any(word in text for word in ("architecture", "system design", "design a platform")):
         return RoutingDecision(
-            intent="architecture", complexity="high", required_capabilities=["long_context"],
+            intent="architecture", complexity="high", required_capabilities=sorted(derived_capabilities | {"long_context"}),
             sensitivity=sensitivity, confidence=0.99, recommended_tier="premium_remote",
             rationale_summary="Architecture language requires stronger planning and design capability.",
         )
     if any(word in text for word in ("plan", "planning", "roadmap", "break this into steps")):
         return RoutingDecision(
-            intent="planning", complexity="high", required_capabilities=[], sensitivity=sensitivity,
+            intent="planning", complexity="high", required_capabilities=sorted(derived_capabilities), sensitivity=sensitivity,
             confidence=0.98, recommended_tier="premium_remote",
             rationale_summary="Planning language is escalated for quality and decomposition risk.",
         )
     if any(word in text for word in ("write code", "debug", "implement", "refactor", "function", "python")):
         return RoutingDecision(
-            intent="coding", complexity="medium", required_capabilities=[], sensitivity=sensitivity,
+            intent="coding", complexity="medium", required_capabilities=sorted(derived_capabilities), sensitivity=sensitivity,
             confidence=0.86, recommended_tier="local",
             rationale_summary="Coding request has a deterministic medium-complexity fast path.",
         )
     if any(word in text for word in ("json", "extract fields", "structured output")):
         return RoutingDecision(
-            intent="structured_extraction", complexity="low", required_capabilities=["structured_output"],
+            intent="structured_extraction", complexity="low", required_capabilities=sorted(derived_capabilities | {"structured_output"}),
             sensitivity=sensitivity, confidence=0.9, recommended_tier="local",
             rationale_summary="Structured-output request requires an explicitly capable model.",
         )
     if any(word in text for word in ("tool", "call a function", "use the api")):
         return RoutingDecision(
-            intent="tool_use", complexity="medium", required_capabilities=["tool_call"],
+            intent="tool_use", complexity="medium", required_capabilities=sorted(derived_capabilities | {"tool_call"}),
             sensitivity=sensitivity, confidence=0.9, recommended_tier="cheap_remote",
             rationale_summary="Tool use requires a declared and measured tool-call capability.",
         )
-    if len(text.split()) <= 40:
+    obvious_routine_starts = (
+        "what is ", "what does ", "define ", "translate ", "convert ",
+        "summarize ", "list ", "give one ", "give two ", "explain the difference",
+    )
+    if (
+        len(text.split()) <= 20
+        and "long_context" not in derived_capabilities
+        and (text in {"hello", "hi", "thanks", "thank you"} or text.startswith(obvious_routine_starts))
+    ):
         return RoutingDecision(
-            intent="routine", complexity="low", required_capabilities=[], sensitivity=sensitivity,
+            intent="routine", complexity="low", required_capabilities=sorted(derived_capabilities), sensitivity=sensitivity,
             confidence=0.9, recommended_tier="local",
             rationale_summary="Short request matched the deterministic routine fast path.",
         )
@@ -166,17 +199,40 @@ class Router:
         requested_model: Optional[str] = None,
         requested_provider: Optional[str] = None,
         explicit_sensitivity: Optional[str] = None,
+        required_capabilities: Optional[Sequence[str]] = None,
     ) -> RoutePlan:
         trace_id = new_trace_id()
-        decision = fast_path(messages, explicit_sensitivity=explicit_sensitivity)
+        deterministic_requirements = sorted(set(deterministic_capabilities(messages)) | set(required_capabilities or ()))
+        decision = fast_path(
+            messages,
+            explicit_sensitivity=explicit_sensitivity,
+            required_capabilities=deterministic_requirements,
+        )
         classifier_reason = "fast_path"
+        route_risk = "routine" if decision is not None and decision.recommended_tier == "local" else "complex"
         if decision is None:
             try:
-                decision = self.classifier.classify(messages)
+                signal = self.classifier.classify(messages)
+                if isinstance(signal, RiskDecision):
+                    route_risk = signal.route_risk
+                    recommended_tier = "local" if signal.route_risk == "routine" and not signal.needs_escalation else "premium_remote"
+                    decision = RoutingDecision(
+                        intent="routine" if signal.route_risk == "routine" else "planning",
+                        complexity="low" if signal.route_risk == "routine" else "high",
+                        required_capabilities=deterministic_requirements,
+                        sensitivity=infer_sensitivity(list(messages), explicit_sensitivity),
+                        confidence=signal.confidence,
+                        recommended_tier=recommended_tier,
+                        rationale_summary="Advisory risk classifier signal; deterministic policy remains authoritative.",
+                    )
+                else:
+                    decision = signal
+                    route_risk = "routine" if decision.recommended_tier == "local" else "complex"
                 classifier_reason = "classifier"
             except ClassificationError:
+                route_risk = "unknown"
                 decision = RoutingDecision(
-                    intent="routine", complexity="medium", required_capabilities=[],
+                    intent="planning", complexity="high", required_capabilities=deterministic_requirements,
                     sensitivity=infer_sensitivity(list(messages), explicit_sensitivity), confidence=0.0,
                     recommended_tier="premium_remote",
                     rationale_summary="Classifier unavailable; safe escalation policy applies.",
@@ -184,7 +240,7 @@ class Router:
                 classifier_reason = "classifier_failure_fallback"
 
         reason = classifier_reason
-        if decision.confidence < self.policy.confidence_threshold:
+        if decision.confidence < self.policy.confidence_threshold or route_risk == "unknown":
             decision = decision.model_copy(update={"recommended_tier": "premium_remote"})
             if classifier_reason != "classifier_failure_fallback":
                 reason = "low_classifier_confidence"
@@ -204,6 +260,7 @@ class Router:
         audit = self.audit.record(
             RouteAudit(
                 trace_id=trace_id,
+                route_risk=route_risk,
                 intent=decision.intent,
                 complexity=decision.complexity,
                 confidence=decision.confidence,
@@ -215,6 +272,7 @@ class Router:
         )
         return RoutePlan(
             trace_id=audit.trace_id,
+            route_risk=route_risk,
             backend_name=backend.name,
             selected_model=model_id,
             selected_tier=backend.tier,
