@@ -44,8 +44,16 @@ failures in all-case accuracy. Quality ranking, cost savings, and end-to-end
 task success require separate benchmarks and are not established by routing
 tests.
 
+Evaluation reports distinguish deterministic local routes, deterministic remote
+routes, ambiguous cases, embedding-supported local candidates, embedding
+escalations, embedding abstentions, actual local executions, and actual remote
+executions. Classification-only runs set execution counts to `null`; route
+candidates must not be described as executions or savings.
+
 Use `python3 eval/run_classifier_eval.py` with a model-specific output path.
 The checked-in aggregate result is prompt- and response-redacted so others can
 repeat the same fixture against their preferred local model. The embedding
 prototype runner reports schema validation as not applicable and measures
-embedding request success instead.
+embedding request success instead. The development fixture is not used as a
+held-out result; use `eval/classifier_cases_held_out.json` for the separate
+held-out run.

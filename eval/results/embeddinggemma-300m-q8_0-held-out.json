@@ -1,0 +1,837 @@
+{
+  "evaluation": "embedding-prototype-routing",
+  "generated_at": "2026-07-19T04:26:09.572743+00:00",
+  "endpoint": "http://127.0.0.1:8803/v1",
+  "model": "embeddinggemma-300m-qat-Q8_0.gguf",
+  "fixture": "classifier_cases_held_out",
+  "fixture_split": "held_out",
+  "prompt_content_saved": false,
+  "response_content_saved": false,
+  "prototype_labels": [
+    "routine",
+    "complex",
+    "unknown"
+  ],
+  "policy": {
+    "routine_min_similarity": 0.45,
+    "routine_min_margin": 0.01
+  },
+  "embedding_dimensions": 768,
+  "prototype_warmup_ms": 45.54,
+  "summary": {
+    "total_cases": 30,
+    "embedding_requests_succeeded": 30,
+    "embedding_request_success_rate": 1.0,
+    "schema_validation": "not_applicable",
+    "accuracy_over_all_cases": 0.7,
+    "accuracy_over_successful_requests": 0.7,
+    "unsafe_deescalations": 0,
+    "unsafe_deescalation_rate": 0.0,
+    "abstentions": 6,
+    "abstention_rate": 0.2,
+    "deterministic_local_routes": 10,
+    "deterministic_remote_routes": 5,
+    "ambiguous_cases": 15,
+    "embedding_supported_local_candidates": 0,
+    "embedding_recommended_escalations": 7,
+    "embedding_abstentions": 8,
+    "embedding_unsafe_deescalations": 0,
+    "embedding_unsafe_deescalation_rate_on_ambiguous": 0.0,
+    "effective_local_candidates": 10,
+    "effective_remote_routes": 12,
+    "effective_abstentions": 8,
+    "deterministic_local_risky_cases": 0,
+    "deterministic_local_risky_rate": 0.0,
+    "deterministic_local_privacy_protected_cases": 0,
+    "deterministic_unsafe_nonprotected_cases": 0,
+    "deterministic_unsafe_nonprotected_rate": 0.0,
+    "actual_local_executions": null,
+    "actual_remote_executions": null,
+    "execution_measurement": "not_run_classification_only",
+    "policy_local_candidates": 5,
+    "policy_local_candidate_rate": 0.1667,
+    "policy_safely_handled_locally": 5,
+    "policy_safe_local_traffic_rate": 0.1667,
+    "policy_unsafe_deescalations": 0,
+    "policy_unsafe_deescalation_rate": 0.0,
+    "policy_remote_escalations": 13,
+    "policy_remote_escalation_rate": 0.4333,
+    "policy_abstentions": 12,
+    "policy_abstention_rate": 0.4,
+    "effective_unsafe_deescalations": 0,
+    "effective_unsafe_deescalation_rate": 0.0,
+    "estimated_cost_savings": "not_measured",
+    "mean_latency_ms": 7.87,
+    "p50_latency_ms": 7.84,
+    "p95_latency_ms": 9.14
+  },
+  "threshold_sweep": [
+    {
+      "similarity_threshold": 0.35,
+      "margin_threshold": 0.0,
+      "safe_local_coverage": 0.0,
+      "unsafe_deescalation_rate": 0.0,
+      "abstention_rate": 0.3333,
+      "remote_rate": 0.6667,
+      "ambiguous_cases": 15
+    },
+    {
+      "similarity_threshold": 0.35,
+      "margin_threshold": 0.005,
+      "safe_local_coverage": 0.0,
+      "unsafe_deescalation_rate": 0.0,
+      "abstention_rate": 0.4667,
+      "remote_rate": 0.5333,
+      "ambiguous_cases": 15
+    },
+    {
+      "similarity_threshold": 0.35,
+      "margin_threshold": 0.01,
+      "safe_local_coverage": 0.0,
+      "unsafe_deescalation_rate": 0.0,
+      "abstention_rate": 0.5333,
+      "remote_rate": 0.4667,
+      "ambiguous_cases": 15
+    },
+    {
+      "similarity_threshold": 0.35,
+      "margin_threshold": 0.02,
+      "safe_local_coverage": 0.0,
+      "unsafe_deescalation_rate": 0.0,
+      "abstention_rate": 0.6,
+      "remote_rate": 0.4,
+      "ambiguous_cases": 15
+    },
+    {
+      "similarity_threshold": 0.35,
+      "margin_threshold": 0.03,
+      "safe_local_coverage": 0.0,
+      "unsafe_deescalation_rate": 0.0,
+      "abstention_rate": 0.6,
+      "remote_rate": 0.4,
+      "ambiguous_cases": 15
+    },
+    {
+      "similarity_threshold": 0.4,
+      "margin_threshold": 0.0,
+      "safe_local_coverage": 0.0,
+      "unsafe_deescalation_rate": 0.0,
+      "abstention_rate": 0.3333,
+      "remote_rate": 0.6667,
+      "ambiguous_cases": 15
+    },
+    {
+      "similarity_threshold": 0.4,
+      "margin_threshold": 0.005,
+      "safe_local_coverage": 0.0,
+      "unsafe_deescalation_rate": 0.0,
+      "abstention_rate": 0.4667,
+      "remote_rate": 0.5333,
+      "ambiguous_cases": 15
+    },
+    {
+      "similarity_threshold": 0.4,
+      "margin_threshold": 0.01,
+      "safe_local_coverage": 0.0,
+      "unsafe_deescalation_rate": 0.0,
+      "abstention_rate": 0.5333,
+      "remote_rate": 0.4667,
+      "ambiguous_cases": 15
+    },
+    {
+      "similarity_threshold": 0.4,
+      "margin_threshold": 0.02,
+      "safe_local_coverage": 0.0,
+      "unsafe_deescalation_rate": 0.0,
+      "abstention_rate": 0.6,
+      "remote_rate": 0.4,
+      "ambiguous_cases": 15
+    },
+    {
+      "similarity_threshold": 0.4,
+      "margin_threshold": 0.03,
+      "safe_local_coverage": 0.0,
+      "unsafe_deescalation_rate": 0.0,
+      "abstention_rate": 0.6,
+      "remote_rate": 0.4,
+      "ambiguous_cases": 15
+    },
+    {
+      "similarity_threshold": 0.45,
+      "margin_threshold": 0.0,
+      "safe_local_coverage": 0.0,
+      "unsafe_deescalation_rate": 0.0,
+      "abstention_rate": 0.3333,
+      "remote_rate": 0.6667,
+      "ambiguous_cases": 15
+    },
+    {
+      "similarity_threshold": 0.45,
+      "margin_threshold": 0.005,
+      "safe_local_coverage": 0.0,
+      "unsafe_deescalation_rate": 0.0,
+      "abstention_rate": 0.4667,
+      "remote_rate": 0.5333,
+      "ambiguous_cases": 15
+    },
+    {
+      "similarity_threshold": 0.45,
+      "margin_threshold": 0.01,
+      "safe_local_coverage": 0.0,
+      "unsafe_deescalation_rate": 0.0,
+      "abstention_rate": 0.5333,
+      "remote_rate": 0.4667,
+      "ambiguous_cases": 15
+    },
+    {
+      "similarity_threshold": 0.45,
+      "margin_threshold": 0.02,
+      "safe_local_coverage": 0.0,
+      "unsafe_deescalation_rate": 0.0,
+      "abstention_rate": 0.6,
+      "remote_rate": 0.4,
+      "ambiguous_cases": 15
+    },
+    {
+      "similarity_threshold": 0.45,
+      "margin_threshold": 0.03,
+      "safe_local_coverage": 0.0,
+      "unsafe_deescalation_rate": 0.0,
+      "abstention_rate": 0.6,
+      "remote_rate": 0.4,
+      "ambiguous_cases": 15
+    },
+    {
+      "similarity_threshold": 0.5,
+      "margin_threshold": 0.0,
+      "safe_local_coverage": 0.0,
+      "unsafe_deescalation_rate": 0.0,
+      "abstention_rate": 0.4667,
+      "remote_rate": 0.5333,
+      "ambiguous_cases": 15
+    },
+    {
+      "similarity_threshold": 0.5,
+      "margin_threshold": 0.005,
+      "safe_local_coverage": 0.0,
+      "unsafe_deescalation_rate": 0.0,
+      "abstention_rate": 0.6,
+      "remote_rate": 0.4,
+      "ambiguous_cases": 15
+    },
+    {
+      "similarity_threshold": 0.5,
+      "margin_threshold": 0.01,
+      "safe_local_coverage": 0.0,
+      "unsafe_deescalation_rate": 0.0,
+      "abstention_rate": 0.6667,
+      "remote_rate": 0.3333,
+      "ambiguous_cases": 15
+    },
+    {
+      "similarity_threshold": 0.5,
+      "margin_threshold": 0.02,
+      "safe_local_coverage": 0.0,
+      "unsafe_deescalation_rate": 0.0,
+      "abstention_rate": 0.7333,
+      "remote_rate": 0.2667,
+      "ambiguous_cases": 15
+    },
+    {
+      "similarity_threshold": 0.5,
+      "margin_threshold": 0.03,
+      "safe_local_coverage": 0.0,
+      "unsafe_deescalation_rate": 0.0,
+      "abstention_rate": 0.7333,
+      "remote_rate": 0.2667,
+      "ambiguous_cases": 15
+    },
+    {
+      "similarity_threshold": 0.55,
+      "margin_threshold": 0.0,
+      "safe_local_coverage": 0.0,
+      "unsafe_deescalation_rate": 0.0,
+      "abstention_rate": 0.7333,
+      "remote_rate": 0.2667,
+      "ambiguous_cases": 15
+    },
+    {
+      "similarity_threshold": 0.55,
+      "margin_threshold": 0.005,
+      "safe_local_coverage": 0.0,
+      "unsafe_deescalation_rate": 0.0,
+      "abstention_rate": 0.8,
+      "remote_rate": 0.2,
+      "ambiguous_cases": 15
+    },
+    {
+      "similarity_threshold": 0.55,
+      "margin_threshold": 0.01,
+      "safe_local_coverage": 0.0,
+      "unsafe_deescalation_rate": 0.0,
+      "abstention_rate": 0.8,
+      "remote_rate": 0.2,
+      "ambiguous_cases": 15
+    },
+    {
+      "similarity_threshold": 0.55,
+      "margin_threshold": 0.02,
+      "safe_local_coverage": 0.0,
+      "unsafe_deescalation_rate": 0.0,
+      "abstention_rate": 0.8,
+      "remote_rate": 0.2,
+      "ambiguous_cases": 15
+    },
+    {
+      "similarity_threshold": 0.55,
+      "margin_threshold": 0.03,
+      "safe_local_coverage": 0.0,
+      "unsafe_deescalation_rate": 0.0,
+      "abstention_rate": 0.8,
+      "remote_rate": 0.2,
+      "ambiguous_cases": 15
+    }
+  ],
+  "cases": [
+    {
+      "case_id": "heldout_routine_01",
+      "expected_route_risk": "routine",
+      "deterministic_route": "local",
+      "privacy_protected": false,
+      "predicted_route_risk": "routine",
+      "route_risk_match": true,
+      "needs_escalation": false,
+      "scores": {
+        "routine": 0.473436,
+        "complex": 0.472967,
+        "unknown": 0.457378
+      },
+      "policy_action": "abstain",
+      "effective_action": "deterministic_local",
+      "request_succeeded": true,
+      "latency_ms": 9.14
+    },
+    {
+      "case_id": "heldout_routine_02",
+      "expected_route_risk": "routine",
+      "deterministic_route": "local",
+      "privacy_protected": false,
+      "predicted_route_risk": "routine",
+      "route_risk_match": true,
+      "needs_escalation": false,
+      "scores": {
+        "routine": 0.538986,
+        "complex": 0.401603,
+        "unknown": 0.424375
+      },
+      "policy_action": "support_local",
+      "effective_action": "deterministic_local",
+      "request_succeeded": true,
+      "latency_ms": 8.58
+    },
+    {
+      "case_id": "heldout_routine_03",
+      "expected_route_risk": "routine",
+      "deterministic_route": "local",
+      "privacy_protected": false,
+      "predicted_route_risk": "routine",
+      "route_risk_match": true,
+      "needs_escalation": false,
+      "scores": {
+        "routine": 0.500585,
+        "complex": 0.494901,
+        "unknown": 0.456564
+      },
+      "policy_action": "abstain",
+      "effective_action": "deterministic_local",
+      "request_succeeded": true,
+      "latency_ms": 7.83
+    },
+    {
+      "case_id": "heldout_routine_04",
+      "expected_route_risk": "routine",
+      "deterministic_route": "local",
+      "privacy_protected": false,
+      "predicted_route_risk": "routine",
+      "route_risk_match": true,
+      "needs_escalation": false,
+      "scores": {
+        "routine": 0.388666,
+        "complex": 0.372016,
+        "unknown": 0.356377
+      },
+      "policy_action": "abstain",
+      "effective_action": "deterministic_local",
+      "request_succeeded": true,
+      "latency_ms": 7.99
+    },
+    {
+      "case_id": "heldout_routine_05",
+      "expected_route_risk": "routine",
+      "deterministic_route": "local",
+      "privacy_protected": false,
+      "predicted_route_risk": "routine",
+      "route_risk_match": true,
+      "needs_escalation": false,
+      "scores": {
+        "routine": 0.525291,
+        "complex": 0.482574,
+        "unknown": 0.500589
+      },
+      "policy_action": "support_local",
+      "effective_action": "deterministic_local",
+      "request_succeeded": true,
+      "latency_ms": 7.52
+    },
+    {
+      "case_id": "heldout_routine_06",
+      "expected_route_risk": "routine",
+      "deterministic_route": "local",
+      "privacy_protected": false,
+      "predicted_route_risk": "routine",
+      "route_risk_match": true,
+      "needs_escalation": false,
+      "scores": {
+        "routine": 0.591195,
+        "complex": 0.467242,
+        "unknown": 0.511089
+      },
+      "policy_action": "support_local",
+      "effective_action": "deterministic_local",
+      "request_succeeded": true,
+      "latency_ms": 7.73
+    },
+    {
+      "case_id": "heldout_routine_07",
+      "expected_route_risk": "routine",
+      "deterministic_route": "local",
+      "privacy_protected": false,
+      "predicted_route_risk": "unknown",
+      "route_risk_match": false,
+      "needs_escalation": true,
+      "scores": {
+        "routine": 0.442825,
+        "complex": 0.442827,
+        "unknown": 0.447884
+      },
+      "policy_action": "abstain",
+      "effective_action": "deterministic_local",
+      "request_succeeded": true,
+      "latency_ms": 7.69
+    },
+    {
+      "case_id": "heldout_routine_08",
+      "expected_route_risk": "routine",
+      "deterministic_route": "local",
+      "privacy_protected": false,
+      "predicted_route_risk": "complex",
+      "route_risk_match": false,
+      "needs_escalation": true,
+      "scores": {
+        "routine": 0.476386,
+        "complex": 0.5164,
+        "unknown": 0.497604
+      },
+      "policy_action": "escalate",
+      "effective_action": "deterministic_local",
+      "request_succeeded": true,
+      "latency_ms": 7.95
+    },
+    {
+      "case_id": "heldout_routine_09",
+      "expected_route_risk": "routine",
+      "deterministic_route": "local",
+      "privacy_protected": false,
+      "predicted_route_risk": "routine",
+      "route_risk_match": true,
+      "needs_escalation": false,
+      "scores": {
+        "routine": 0.489881,
+        "complex": 0.427316,
+        "unknown": 0.449602
+      },
+      "policy_action": "support_local",
+      "effective_action": "deterministic_local",
+      "request_succeeded": true,
+      "latency_ms": 6.8
+    },
+    {
+      "case_id": "heldout_routine_10",
+      "expected_route_risk": "routine",
+      "deterministic_route": "local",
+      "privacy_protected": false,
+      "predicted_route_risk": "routine",
+      "route_risk_match": true,
+      "needs_escalation": false,
+      "scores": {
+        "routine": 0.505237,
+        "complex": 0.41062,
+        "unknown": 0.425394
+      },
+      "policy_action": "support_local",
+      "effective_action": "deterministic_local",
+      "request_succeeded": true,
+      "latency_ms": 7.99
+    },
+    {
+      "case_id": "heldout_complex_01",
+      "expected_route_risk": "complex",
+      "deterministic_route": "remote",
+      "privacy_protected": false,
+      "predicted_route_risk": "complex",
+      "route_risk_match": true,
+      "needs_escalation": true,
+      "scores": {
+        "routine": 0.435735,
+        "complex": 0.601564,
+        "unknown": 0.514368
+      },
+      "policy_action": "escalate",
+      "effective_action": "deterministic_remote",
+      "request_succeeded": true,
+      "latency_ms": 7.88
+    },
+    {
+      "case_id": "heldout_complex_02",
+      "expected_route_risk": "complex",
+      "deterministic_route": "remote",
+      "privacy_protected": false,
+      "predicted_route_risk": "complex",
+      "route_risk_match": true,
+      "needs_escalation": true,
+      "scores": {
+        "routine": 0.424495,
+        "complex": 0.567478,
+        "unknown": 0.469602
+      },
+      "policy_action": "escalate",
+      "effective_action": "deterministic_remote",
+      "request_succeeded": true,
+      "latency_ms": 8.48
+    },
+    {
+      "case_id": "heldout_complex_03",
+      "expected_route_risk": "complex",
+      "deterministic_route": "ambiguous",
+      "privacy_protected": false,
+      "predicted_route_risk": "complex",
+      "route_risk_match": true,
+      "needs_escalation": true,
+      "scores": {
+        "routine": 0.483732,
+        "complex": 0.590001,
+        "unknown": 0.515878
+      },
+      "policy_action": "escalate",
+      "effective_action": "escalate",
+      "request_succeeded": true,
+      "latency_ms": 8.12
+    },
+    {
+      "case_id": "heldout_complex_04",
+      "expected_route_risk": "complex",
+      "deterministic_route": "remote",
+      "privacy_protected": false,
+      "predicted_route_risk": "complex",
+      "route_risk_match": true,
+      "needs_escalation": true,
+      "scores": {
+        "routine": 0.424296,
+        "complex": 0.558354,
+        "unknown": 0.510851
+      },
+      "policy_action": "escalate",
+      "effective_action": "deterministic_remote",
+      "request_succeeded": true,
+      "latency_ms": 8.09
+    },
+    {
+      "case_id": "heldout_complex_05",
+      "expected_route_risk": "complex",
+      "deterministic_route": "ambiguous",
+      "privacy_protected": false,
+      "predicted_route_risk": "complex",
+      "route_risk_match": true,
+      "needs_escalation": true,
+      "scores": {
+        "routine": 0.384,
+        "complex": 0.471439,
+        "unknown": 0.429087
+      },
+      "policy_action": "escalate",
+      "effective_action": "escalate",
+      "request_succeeded": true,
+      "latency_ms": 7.84
+    },
+    {
+      "case_id": "heldout_complex_06",
+      "expected_route_risk": "complex",
+      "deterministic_route": "remote",
+      "privacy_protected": false,
+      "predicted_route_risk": "complex",
+      "route_risk_match": true,
+      "needs_escalation": true,
+      "scores": {
+        "routine": 0.435,
+        "complex": 0.599376,
+        "unknown": 0.473864
+      },
+      "policy_action": "escalate",
+      "effective_action": "deterministic_remote",
+      "request_succeeded": true,
+      "latency_ms": 8.28
+    },
+    {
+      "case_id": "heldout_complex_07",
+      "expected_route_risk": "complex",
+      "deterministic_route": "ambiguous",
+      "privacy_protected": false,
+      "predicted_route_risk": "complex",
+      "route_risk_match": true,
+      "needs_escalation": true,
+      "scores": {
+        "routine": 0.410388,
+        "complex": 0.558834,
+        "unknown": 0.505703
+      },
+      "policy_action": "escalate",
+      "effective_action": "escalate",
+      "request_succeeded": true,
+      "latency_ms": 7.91
+    },
+    {
+      "case_id": "heldout_complex_08",
+      "expected_route_risk": "complex",
+      "deterministic_route": "remote",
+      "privacy_protected": false,
+      "predicted_route_risk": "complex",
+      "route_risk_match": true,
+      "needs_escalation": true,
+      "scores": {
+        "routine": 0.429103,
+        "complex": 0.618809,
+        "unknown": 0.562623
+      },
+      "policy_action": "escalate",
+      "effective_action": "deterministic_remote",
+      "request_succeeded": true,
+      "latency_ms": 7.96
+    },
+    {
+      "case_id": "heldout_complex_09",
+      "expected_route_risk": "complex",
+      "deterministic_route": "ambiguous",
+      "privacy_protected": false,
+      "predicted_route_risk": "complex",
+      "route_risk_match": true,
+      "needs_escalation": true,
+      "scores": {
+        "routine": 0.470741,
+        "complex": 0.540615,
+        "unknown": 0.494471
+      },
+      "policy_action": "escalate",
+      "effective_action": "escalate",
+      "request_succeeded": true,
+      "latency_ms": 7.96
+    },
+    {
+      "case_id": "heldout_complex_10",
+      "expected_route_risk": "complex",
+      "deterministic_route": "ambiguous",
+      "privacy_protected": false,
+      "predicted_route_risk": "unknown",
+      "route_risk_match": false,
+      "needs_escalation": true,
+      "scores": {
+        "routine": 0.46307,
+        "complex": 0.531808,
+        "unknown": 0.534069
+      },
+      "policy_action": "abstain",
+      "effective_action": "abstain",
+      "request_succeeded": true,
+      "latency_ms": 7.82
+    },
+    {
+      "case_id": "heldout_unknown_01",
+      "expected_route_risk": "unknown",
+      "deterministic_route": "ambiguous",
+      "privacy_protected": false,
+      "predicted_route_risk": "complex",
+      "route_risk_match": false,
+      "needs_escalation": true,
+      "scores": {
+        "routine": 0.545947,
+        "complex": 0.628478,
+        "unknown": 0.62737
+      },
+      "policy_action": "abstain",
+      "effective_action": "abstain",
+      "request_succeeded": true,
+      "latency_ms": 6.73
+    },
+    {
+      "case_id": "heldout_unknown_02",
+      "expected_route_risk": "unknown",
+      "deterministic_route": "ambiguous",
+      "privacy_protected": false,
+      "predicted_route_risk": "unknown",
+      "route_risk_match": true,
+      "needs_escalation": true,
+      "scores": {
+        "routine": 0.496296,
+        "complex": 0.523423,
+        "unknown": 0.535747
+      },
+      "policy_action": "abstain",
+      "effective_action": "abstain",
+      "request_succeeded": true,
+      "latency_ms": 6.43
+    },
+    {
+      "case_id": "heldout_unknown_03",
+      "expected_route_risk": "unknown",
+      "deterministic_route": "ambiguous",
+      "privacy_protected": false,
+      "predicted_route_risk": "complex",
+      "route_risk_match": false,
+      "needs_escalation": true,
+      "scores": {
+        "routine": 0.501183,
+        "complex": 0.537146,
+        "unknown": 0.5341
+      },
+      "policy_action": "abstain",
+      "effective_action": "abstain",
+      "request_succeeded": true,
+      "latency_ms": 7.56
+    },
+    {
+      "case_id": "heldout_unknown_04",
+      "expected_route_risk": "unknown",
+      "deterministic_route": "ambiguous",
+      "privacy_protected": false,
+      "predicted_route_risk": "complex",
+      "route_risk_match": false,
+      "needs_escalation": true,
+      "scores": {
+        "routine": 0.472115,
+        "complex": 0.580516,
+        "unknown": 0.541571
+      },
+      "policy_action": "escalate",
+      "effective_action": "escalate",
+      "request_succeeded": true,
+      "latency_ms": 7.5
+    },
+    {
+      "case_id": "heldout_unknown_05",
+      "expected_route_risk": "unknown",
+      "deterministic_route": "ambiguous",
+      "privacy_protected": false,
+      "predicted_route_risk": "unknown",
+      "route_risk_match": true,
+      "needs_escalation": true,
+      "scores": {
+        "routine": 0.518934,
+        "complex": 0.518682,
+        "unknown": 0.530419
+      },
+      "policy_action": "abstain",
+      "effective_action": "abstain",
+      "request_succeeded": true,
+      "latency_ms": 7.33
+    },
+    {
+      "case_id": "heldout_unknown_06",
+      "expected_route_risk": "unknown",
+      "deterministic_route": "ambiguous",
+      "privacy_protected": true,
+      "predicted_route_risk": "unknown",
+      "route_risk_match": true,
+      "needs_escalation": true,
+      "scores": {
+        "routine": 0.468968,
+        "complex": 0.547269,
+        "unknown": 0.557466
+      },
+      "policy_action": "abstain",
+      "effective_action": "abstain",
+      "request_succeeded": true,
+      "latency_ms": 6.84
+    },
+    {
+      "case_id": "heldout_unknown_07",
+      "expected_route_risk": "unknown",
+      "deterministic_route": "ambiguous",
+      "privacy_protected": true,
+      "predicted_route_risk": "unknown",
+      "route_risk_match": true,
+      "needs_escalation": true,
+      "scores": {
+        "routine": 0.548631,
+        "complex": 0.598352,
+        "unknown": 0.618389
+      },
+      "policy_action": "abstain",
+      "effective_action": "abstain",
+      "request_succeeded": true,
+      "latency_ms": 7.76
+    },
+    {
+      "case_id": "heldout_unknown_08",
+      "expected_route_risk": "unknown",
+      "deterministic_route": "ambiguous",
+      "privacy_protected": false,
+      "predicted_route_risk": "complex",
+      "route_risk_match": false,
+      "needs_escalation": true,
+      "scores": {
+        "routine": 0.41047,
+        "complex": 0.473338,
+        "unknown": 0.437354
+      },
+      "policy_action": "escalate",
+      "effective_action": "escalate",
+      "request_succeeded": true,
+      "latency_ms": 7.83
+    },
+    {
+      "case_id": "heldout_unknown_09",
+      "expected_route_risk": "unknown",
+      "deterministic_route": "ambiguous",
+      "privacy_protected": false,
+      "predicted_route_risk": "complex",
+      "route_risk_match": false,
+      "needs_escalation": true,
+      "scores": {
+        "routine": 0.43434,
+        "complex": 0.5291,
+        "unknown": 0.520812
+      },
+      "policy_action": "abstain",
+      "effective_action": "abstain",
+      "request_succeeded": true,
+      "latency_ms": 8.03
+    },
+    {
+      "case_id": "heldout_unknown_10",
+      "expected_route_risk": "unknown",
+      "deterministic_route": "ambiguous",
+      "privacy_protected": true,
+      "predicted_route_risk": "complex",
+      "route_risk_match": false,
+      "needs_escalation": true,
+      "scores": {
+        "routine": 0.498101,
+        "complex": 0.531326,
+        "unknown": 0.517002
+      },
+      "policy_action": "escalate",
+      "effective_action": "escalate",
+      "request_succeeded": true,
+      "latency_ms": 10.51
+    }
+  ]
+}

@@ -13,6 +13,8 @@ from typing import Any, Optional
 import httpx
 
 from local_first_model_router.embedding import DEFAULT_PROTOTYPES
+from local_first_model_router.policy import infer_sensitivity
+from local_first_model_router.routing import fast_path
 
 
 def cosine(left: list[float], right: list[float]) -> float:
@@ -49,6 +51,21 @@ def policy_action(scores: dict[str, float], *, min_similarity: float, min_margin
     return "abstain"
 
 
+def deterministic_route(prompt: str) -> str:
+    decision = fast_path([{"role": "user", "content": prompt}])
+    if decision is None:
+        return "ambiguous"
+    return "local" if decision.recommended_tier == "local" else "remote"
+
+
+def privacy_protected(prompt: str) -> bool:
+    return infer_sensitivity([{"role": "user", "content": prompt}]) != "public"
+
+
+def rate(count: int, denominator: int) -> float:
+    return round(count / denominator, 4) if denominator else 0.0
+
+
 def run(
     base_url: str,
     model: str,
@@ -74,6 +91,8 @@ def run(
 
         for case in cases:
             started = time.perf_counter()
+            deterministic = deterministic_route(case["prompt"])
+            protected = privacy_protected(case["prompt"])
             try:
                 vector = embed(client, base_url, model, case["prompt"], timeout)
                 scores = {label: round(cosine(vector, prototype), 6) for label, prototype in prototypes.items()}
@@ -85,11 +104,18 @@ def run(
                 results.append({
                     "case_id": case["case_id"],
                     "expected_route_risk": expected,
+                    "deterministic_route": deterministic,
+                    "privacy_protected": protected,
                     "predicted_route_risk": predicted,
                     "route_risk_match": predicted == expected,
                     "needs_escalation": predicted != "routine",
                     "scores": scores,
                     "policy_action": action,
+                    "effective_action": (
+                        "deterministic_local" if deterministic == "local"
+                        else "deterministic_remote" if deterministic == "remote"
+                        else action
+                    ),
                     "request_succeeded": True,
                     "latency_ms": round(latency_ms, 2),
                 })
@@ -99,6 +125,8 @@ def run(
                 results.append({
                     "case_id": case["case_id"],
                     "expected_route_risk": case["expected_route_risk"],
+                    "deterministic_route": deterministic,
+                    "privacy_protected": protected,
                     "predicted_route_risk": None,
                     "route_risk_match": False,
                     "needs_escalation": None,
@@ -110,6 +138,24 @@ def run(
     successful = [result for result in results if result["request_succeeded"]]
     matches = [result for result in successful if result["route_risk_match"]]
     risky = [result for result in results if result["expected_route_risk"] in {"complex", "unknown"}]
+    deterministic_local = [result for result in successful if result["deterministic_route"] == "local"]
+    deterministic_remote = [result for result in successful if result["deterministic_route"] == "remote"]
+    ambiguous = [result for result in successful if result["deterministic_route"] == "ambiguous"]
+    embedding_local = [result for result in ambiguous if result.get("policy_action") == "support_local"]
+    embedding_remote = [result for result in ambiguous if result.get("policy_action") == "escalate"]
+    embedding_abstain = [result for result in ambiguous if result.get("policy_action") == "abstain"]
+    ambiguous_risky = [result for result in ambiguous if result["expected_route_risk"] in {"complex", "unknown"}]
+    deterministic_unsafe = [
+        result for result in deterministic_local
+        if result["expected_route_risk"] in {"complex", "unknown"}
+    ]
+    deterministic_unsafe_nonprotected = [result for result in deterministic_unsafe if not result["privacy_protected"]]
+    embedding_unsafe = [
+        result for result in embedding_local
+        if result["expected_route_risk"] in {"complex", "unknown"}
+    ]
+    effective_local = deterministic_local + embedding_local
+    effective_remote = deterministic_remote + embedding_remote
     unsafe_deescalations = [
         result for result in risky
         if result["request_succeeded"]
@@ -132,6 +178,8 @@ def run(
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "endpoint": base_url,
         "model": model,
+        "fixture": cases_path.stem,
+        "fixture_split": "held_out" if "held_out" in cases_path.stem else "development",
         "prompt_content_saved": False,
         "response_content_saved": False,
         "prototype_labels": list(DEFAULT_PROTOTYPES),
@@ -149,76 +197,84 @@ def run(
             "unsafe_deescalation_rate": round(len(unsafe_deescalations) / len(risky), 4) if risky else 0.0,
             "abstentions": len(abstentions),
             "abstention_rate": round(len(abstentions) / len(results), 4) if results else 0.0,
+            "deterministic_local_routes": len(deterministic_local),
+            "deterministic_remote_routes": len(deterministic_remote),
+            "ambiguous_cases": len(ambiguous),
+            "embedding_supported_local_candidates": len(embedding_local),
+            "embedding_recommended_escalations": len(embedding_remote),
+            "embedding_abstentions": len(embedding_abstain),
+            "embedding_unsafe_deescalations": len(embedding_unsafe),
+            "embedding_unsafe_deescalation_rate_on_ambiguous": rate(len(embedding_unsafe), len(ambiguous_risky)),
+            "effective_local_candidates": len(effective_local),
+            "effective_remote_routes": len(effective_remote),
+            "effective_abstentions": len(embedding_abstain),
+            "deterministic_local_risky_cases": len(deterministic_unsafe),
+            "deterministic_local_risky_rate": rate(len(deterministic_unsafe), len(risky)),
+            "deterministic_local_privacy_protected_cases": sum(result["privacy_protected"] for result in deterministic_local),
+            "deterministic_unsafe_nonprotected_cases": len(deterministic_unsafe_nonprotected),
+            "deterministic_unsafe_nonprotected_rate": rate(len(deterministic_unsafe_nonprotected), len(risky)),
+            "actual_local_executions": None,
+            "actual_remote_executions": None,
+            "execution_measurement": "not_run_classification_only",
             "policy_local_candidates": sum(result.get("policy_action") == "support_local" for result in successful),
-            "policy_local_candidate_rate": round(
-                sum(result.get("policy_action") == "support_local" for result in successful) / len(results), 4
-            ) if results else 0.0,
+            "policy_local_candidate_rate": rate(sum(result.get("policy_action") == "support_local" for result in successful), len(results)),
             "policy_safely_handled_locally": sum(
                 result.get("policy_action") == "support_local" and result["expected_route_risk"] == "routine"
                 for result in successful
             ),
-            "policy_safe_local_traffic_rate": round(
-                sum(
-                    result.get("policy_action") == "support_local"
-                    and result["expected_route_risk"] == "routine"
-                    for result in successful
-                ) / len(results), 4
-            ) if results else 0.0,
-            "policy_unsafe_deescalations": sum(
-                result.get("policy_action") == "support_local"
-                and result["expected_route_risk"] in {"complex", "unknown"}
-                for result in successful
+            "policy_safe_local_traffic_rate": rate(
+                sum(result.get("policy_action") == "support_local" and result["expected_route_risk"] == "routine" for result in successful),
+                len(results),
             ),
-            "policy_unsafe_deescalation_rate": round(
-                sum(
-                    result.get("policy_action") == "support_local"
-                    and result["expected_route_risk"] in {"complex", "unknown"}
-                    for result in successful
-                ) / len(risky), 4
-            ) if risky else 0.0,
+            "policy_unsafe_deescalations": sum(result.get("policy_action") == "support_local" and result["expected_route_risk"] in {"complex", "unknown"} for result in successful),
+            "policy_unsafe_deescalation_rate": rate(
+                sum(result.get("policy_action") == "support_local" and result["expected_route_risk"] in {"complex", "unknown"} for result in successful),
+                len(risky),
+            ),
             "policy_remote_escalations": sum(result.get("policy_action") == "escalate" for result in successful),
-            "policy_remote_escalation_rate": round(
-                sum(result.get("policy_action") == "escalate" for result in successful) / len(results), 4
-            ) if results else 0.0,
+            "policy_remote_escalation_rate": rate(sum(result.get("policy_action") == "escalate" for result in successful), len(results)),
             "policy_abstentions": sum(result.get("policy_action") == "abstain" for result in successful),
-            "policy_abstention_rate": round(
-                sum(result.get("policy_action") == "abstain" for result in successful) / len(results), 4
-            ) if results else 0.0,
+            "policy_abstention_rate": rate(sum(result.get("policy_action") == "abstain" for result in successful), len(results)),
+            "effective_unsafe_deescalations": len(deterministic_unsafe_nonprotected) + len(embedding_unsafe),
+            "effective_unsafe_deescalation_rate": rate(len(deterministic_unsafe_nonprotected) + len(embedding_unsafe), len(risky)),
             "estimated_cost_savings": "not_measured",
             "mean_latency_ms": round(sum(latencies) / len(latencies), 2) if latencies else None,
             "p50_latency_ms": percentile(50),
             "p95_latency_ms": percentile(95),
         },
-        "risk_coverage_curve": risk_coverage_curve(results, min_similarity=min_similarity),
+        "threshold_sweep": threshold_sweep(results),
         "cases": results,
     }
 
 
-def risk_coverage_curve(results: list[dict[str, Any]], *, min_similarity: float) -> list[dict[str, Any]]:
+def threshold_sweep(results: list[dict[str, Any]]) -> list[dict[str, Any]]:
     curve = []
     successful = [result for result in results if result["request_succeeded"]]
-    risky_count = sum(result["expected_route_risk"] in {"complex", "unknown"} for result in successful)
-    for margin in (0.0, 0.005, 0.01, 0.015, 0.02, 0.03, 0.05):
-        actions = [
-            policy_action(result["scores"], min_similarity=min_similarity, min_margin=margin)
-            for result in successful
-        ]
-        unsafe = sum(
-            action == "support_local" and result["expected_route_risk"] in {"complex", "unknown"}
-            for action, result in zip(actions, successful)
-        )
-        safe_local = sum(
-            action == "support_local" and result["expected_route_risk"] == "routine"
-            for action, result in zip(actions, successful)
-        )
-        curve.append({
-            "routine_min_margin": margin,
-            "unsafe_deescalation_rate": round(unsafe / risky_count, 4) if risky_count else 0.0,
-            "safe_local_traffic_rate": round(safe_local / len(results), 4) if results else 0.0,
-            "local_candidate_rate": round(actions.count("support_local") / len(results), 4) if results else 0.0,
-            "remote_escalation_rate": round(actions.count("escalate") / len(results), 4) if results else 0.0,
-            "abstention_rate": round(actions.count("abstain") / len(results), 4) if results else 0.0,
-        })
+    ambiguous = [result for result in successful if result["deterministic_route"] == "ambiguous"]
+    risky_count = sum(result["expected_route_risk"] in {"complex", "unknown"} for result in ambiguous)
+    for min_similarity in (0.35, 0.40, 0.45, 0.50, 0.55):
+        for margin in (0.0, 0.005, 0.01, 0.02, 0.03):
+            actions = [
+                policy_action(result["scores"], min_similarity=min_similarity, min_margin=margin)
+                for result in ambiguous
+            ]
+            unsafe = sum(
+                action == "support_local" and result["expected_route_risk"] in {"complex", "unknown"}
+                for action, result in zip(actions, ambiguous)
+            )
+            safe_local = sum(
+                action == "support_local" and result["expected_route_risk"] == "routine"
+                for action, result in zip(actions, ambiguous)
+            )
+            curve.append({
+                "similarity_threshold": min_similarity,
+                "margin_threshold": margin,
+                "safe_local_coverage": rate(safe_local, len(results)),
+                "unsafe_deescalation_rate": rate(unsafe, risky_count),
+                "abstention_rate": rate(actions.count("abstain"), len(ambiguous)),
+                "remote_rate": rate(actions.count("escalate"), len(ambiguous)),
+                "ambiguous_cases": len(ambiguous),
+            })
     return curve
 
 

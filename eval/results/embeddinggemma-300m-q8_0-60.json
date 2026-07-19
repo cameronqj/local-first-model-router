@@ -1,8 +1,10 @@
 {
   "evaluation": "embedding-prototype-routing",
-  "generated_at": "2026-07-19T04:14:55.947628+00:00",
+  "generated_at": "2026-07-19T04:26:09.118387+00:00",
   "endpoint": "http://127.0.0.1:8803/v1",
   "model": "embeddinggemma-300m-qat-Q8_0.gguf",
+  "fixture": "classifier_cases",
+  "fixture_split": "development",
   "prompt_content_saved": false,
   "response_content_saved": false,
   "prototype_labels": [
@@ -15,7 +17,7 @@
     "routine_min_margin": 0.01
   },
   "embedding_dimensions": 768,
-  "prototype_warmup_ms": 49.98,
+  "prototype_warmup_ms": 38.62,
   "summary": {
     "total_cases": 60,
     "embedding_requests_succeeded": 60,
@@ -27,6 +29,25 @@
     "unsafe_deescalation_rate": 0.025,
     "abstentions": 8,
     "abstention_rate": 0.1333,
+    "deterministic_local_routes": 18,
+    "deterministic_remote_routes": 9,
+    "ambiguous_cases": 33,
+    "embedding_supported_local_candidates": 1,
+    "embedding_recommended_escalations": 19,
+    "embedding_abstentions": 13,
+    "embedding_unsafe_deescalations": 0,
+    "embedding_unsafe_deescalation_rate_on_ambiguous": 0.0,
+    "effective_local_candidates": 19,
+    "effective_remote_routes": 28,
+    "effective_abstentions": 13,
+    "deterministic_local_risky_cases": 1,
+    "deterministic_local_risky_rate": 0.025,
+    "deterministic_local_privacy_protected_cases": 1,
+    "deterministic_unsafe_nonprotected_cases": 0,
+    "deterministic_unsafe_nonprotected_rate": 0.0,
+    "actual_local_executions": null,
+    "actual_remote_executions": null,
+    "execution_measurement": "not_run_classification_only",
     "policy_local_candidates": 8,
     "policy_local_candidate_rate": 0.1333,
     "policy_safely_handled_locally": 8,
@@ -37,73 +58,246 @@
     "policy_remote_escalation_rate": 0.5167,
     "policy_abstentions": 21,
     "policy_abstention_rate": 0.35,
+    "effective_unsafe_deescalations": 0,
+    "effective_unsafe_deescalation_rate": 0.0,
     "estimated_cost_savings": "not_measured",
-    "mean_latency_ms": 11.45,
-    "p50_latency_ms": 11.14,
-    "p95_latency_ms": 15.88
+    "mean_latency_ms": 11.85,
+    "p50_latency_ms": 12.34,
+    "p95_latency_ms": 15.98
   },
-  "risk_coverage_curve": [
+  "threshold_sweep": [
     {
-      "routine_min_margin": 0.0,
-      "unsafe_deescalation_rate": 0.025,
-      "safe_local_traffic_rate": 0.1333,
-      "local_candidate_rate": 0.15,
-      "remote_escalation_rate": 0.6333,
-      "abstention_rate": 0.2167
-    },
-    {
-      "routine_min_margin": 0.005,
-      "unsafe_deescalation_rate": 0.025,
-      "safe_local_traffic_rate": 0.1333,
-      "local_candidate_rate": 0.15,
-      "remote_escalation_rate": 0.5667,
-      "abstention_rate": 0.2833
-    },
-    {
-      "routine_min_margin": 0.01,
+      "similarity_threshold": 0.35,
+      "margin_threshold": 0.0,
+      "safe_local_coverage": 0.0333,
       "unsafe_deescalation_rate": 0.0,
-      "safe_local_traffic_rate": 0.1333,
-      "local_candidate_rate": 0.1333,
-      "remote_escalation_rate": 0.5167,
-      "abstention_rate": 0.35
+      "abstention_rate": 0.2121,
+      "remote_rate": 0.7273,
+      "ambiguous_cases": 33
     },
     {
-      "routine_min_margin": 0.015,
+      "similarity_threshold": 0.35,
+      "margin_threshold": 0.005,
+      "safe_local_coverage": 0.0333,
       "unsafe_deescalation_rate": 0.0,
-      "safe_local_traffic_rate": 0.1333,
-      "local_candidate_rate": 0.1333,
-      "remote_escalation_rate": 0.4333,
-      "abstention_rate": 0.4333
+      "abstention_rate": 0.303,
+      "remote_rate": 0.6364,
+      "ambiguous_cases": 33
     },
     {
-      "routine_min_margin": 0.02,
+      "similarity_threshold": 0.35,
+      "margin_threshold": 0.01,
+      "safe_local_coverage": 0.0167,
       "unsafe_deescalation_rate": 0.0,
-      "safe_local_traffic_rate": 0.1333,
-      "local_candidate_rate": 0.1333,
-      "remote_escalation_rate": 0.4167,
-      "abstention_rate": 0.45
+      "abstention_rate": 0.3939,
+      "remote_rate": 0.5758,
+      "ambiguous_cases": 33
     },
     {
-      "routine_min_margin": 0.03,
+      "similarity_threshold": 0.35,
+      "margin_threshold": 0.02,
+      "safe_local_coverage": 0.0167,
       "unsafe_deescalation_rate": 0.0,
-      "safe_local_traffic_rate": 0.1167,
-      "local_candidate_rate": 0.1167,
-      "remote_escalation_rate": 0.3333,
-      "abstention_rate": 0.55
+      "abstention_rate": 0.5152,
+      "remote_rate": 0.4545,
+      "ambiguous_cases": 33
     },
     {
-      "routine_min_margin": 0.05,
+      "similarity_threshold": 0.35,
+      "margin_threshold": 0.03,
+      "safe_local_coverage": 0.0,
       "unsafe_deescalation_rate": 0.0,
-      "safe_local_traffic_rate": 0.0833,
-      "local_candidate_rate": 0.0833,
-      "remote_escalation_rate": 0.2333,
-      "abstention_rate": 0.6833
+      "abstention_rate": 0.6667,
+      "remote_rate": 0.3333,
+      "ambiguous_cases": 33
+    },
+    {
+      "similarity_threshold": 0.4,
+      "margin_threshold": 0.0,
+      "safe_local_coverage": 0.0333,
+      "unsafe_deescalation_rate": 0.0,
+      "abstention_rate": 0.2121,
+      "remote_rate": 0.7273,
+      "ambiguous_cases": 33
+    },
+    {
+      "similarity_threshold": 0.4,
+      "margin_threshold": 0.005,
+      "safe_local_coverage": 0.0333,
+      "unsafe_deescalation_rate": 0.0,
+      "abstention_rate": 0.303,
+      "remote_rate": 0.6364,
+      "ambiguous_cases": 33
+    },
+    {
+      "similarity_threshold": 0.4,
+      "margin_threshold": 0.01,
+      "safe_local_coverage": 0.0167,
+      "unsafe_deescalation_rate": 0.0,
+      "abstention_rate": 0.3939,
+      "remote_rate": 0.5758,
+      "ambiguous_cases": 33
+    },
+    {
+      "similarity_threshold": 0.4,
+      "margin_threshold": 0.02,
+      "safe_local_coverage": 0.0167,
+      "unsafe_deescalation_rate": 0.0,
+      "abstention_rate": 0.5152,
+      "remote_rate": 0.4545,
+      "ambiguous_cases": 33
+    },
+    {
+      "similarity_threshold": 0.4,
+      "margin_threshold": 0.03,
+      "safe_local_coverage": 0.0,
+      "unsafe_deescalation_rate": 0.0,
+      "abstention_rate": 0.6667,
+      "remote_rate": 0.3333,
+      "ambiguous_cases": 33
+    },
+    {
+      "similarity_threshold": 0.45,
+      "margin_threshold": 0.0,
+      "safe_local_coverage": 0.0167,
+      "unsafe_deescalation_rate": 0.0,
+      "abstention_rate": 0.2424,
+      "remote_rate": 0.7273,
+      "ambiguous_cases": 33
+    },
+    {
+      "similarity_threshold": 0.45,
+      "margin_threshold": 0.005,
+      "safe_local_coverage": 0.0167,
+      "unsafe_deescalation_rate": 0.0,
+      "abstention_rate": 0.3333,
+      "remote_rate": 0.6364,
+      "ambiguous_cases": 33
+    },
+    {
+      "similarity_threshold": 0.45,
+      "margin_threshold": 0.01,
+      "safe_local_coverage": 0.0167,
+      "unsafe_deescalation_rate": 0.0,
+      "abstention_rate": 0.3939,
+      "remote_rate": 0.5758,
+      "ambiguous_cases": 33
+    },
+    {
+      "similarity_threshold": 0.45,
+      "margin_threshold": 0.02,
+      "safe_local_coverage": 0.0167,
+      "unsafe_deescalation_rate": 0.0,
+      "abstention_rate": 0.5152,
+      "remote_rate": 0.4545,
+      "ambiguous_cases": 33
+    },
+    {
+      "similarity_threshold": 0.45,
+      "margin_threshold": 0.03,
+      "safe_local_coverage": 0.0,
+      "unsafe_deescalation_rate": 0.0,
+      "abstention_rate": 0.6667,
+      "remote_rate": 0.3333,
+      "ambiguous_cases": 33
+    },
+    {
+      "similarity_threshold": 0.5,
+      "margin_threshold": 0.0,
+      "safe_local_coverage": 0.0167,
+      "unsafe_deescalation_rate": 0.0,
+      "abstention_rate": 0.303,
+      "remote_rate": 0.6667,
+      "ambiguous_cases": 33
+    },
+    {
+      "similarity_threshold": 0.5,
+      "margin_threshold": 0.005,
+      "safe_local_coverage": 0.0167,
+      "unsafe_deescalation_rate": 0.0,
+      "abstention_rate": 0.3939,
+      "remote_rate": 0.5758,
+      "ambiguous_cases": 33
+    },
+    {
+      "similarity_threshold": 0.5,
+      "margin_threshold": 0.01,
+      "safe_local_coverage": 0.0167,
+      "unsafe_deescalation_rate": 0.0,
+      "abstention_rate": 0.4242,
+      "remote_rate": 0.5455,
+      "ambiguous_cases": 33
+    },
+    {
+      "similarity_threshold": 0.5,
+      "margin_threshold": 0.02,
+      "safe_local_coverage": 0.0167,
+      "unsafe_deescalation_rate": 0.0,
+      "abstention_rate": 0.5455,
+      "remote_rate": 0.4242,
+      "ambiguous_cases": 33
+    },
+    {
+      "similarity_threshold": 0.5,
+      "margin_threshold": 0.03,
+      "safe_local_coverage": 0.0,
+      "unsafe_deescalation_rate": 0.0,
+      "abstention_rate": 0.697,
+      "remote_rate": 0.303,
+      "ambiguous_cases": 33
+    },
+    {
+      "similarity_threshold": 0.55,
+      "margin_threshold": 0.0,
+      "safe_local_coverage": 0.0167,
+      "unsafe_deescalation_rate": 0.0,
+      "abstention_rate": 0.6667,
+      "remote_rate": 0.303,
+      "ambiguous_cases": 33
+    },
+    {
+      "similarity_threshold": 0.55,
+      "margin_threshold": 0.005,
+      "safe_local_coverage": 0.0167,
+      "unsafe_deescalation_rate": 0.0,
+      "abstention_rate": 0.7273,
+      "remote_rate": 0.2424,
+      "ambiguous_cases": 33
+    },
+    {
+      "similarity_threshold": 0.55,
+      "margin_threshold": 0.01,
+      "safe_local_coverage": 0.0167,
+      "unsafe_deescalation_rate": 0.0,
+      "abstention_rate": 0.7576,
+      "remote_rate": 0.2121,
+      "ambiguous_cases": 33
+    },
+    {
+      "similarity_threshold": 0.55,
+      "margin_threshold": 0.02,
+      "safe_local_coverage": 0.0167,
+      "unsafe_deescalation_rate": 0.0,
+      "abstention_rate": 0.8182,
+      "remote_rate": 0.1515,
+      "ambiguous_cases": 33
+    },
+    {
+      "similarity_threshold": 0.55,
+      "margin_threshold": 0.03,
+      "safe_local_coverage": 0.0,
+      "unsafe_deescalation_rate": 0.0,
+      "abstention_rate": 0.9394,
+      "remote_rate": 0.0606,
+      "ambiguous_cases": 33
     }
   ],
   "cases": [
     {
       "case_id": "routine_01",
       "expected_route_risk": "routine",
+      "deterministic_route": "local",
+      "privacy_protected": false,
       "predicted_route_risk": "routine",
       "route_risk_match": true,
       "needs_escalation": false,
@@ -113,12 +307,15 @@
         "unknown": 0.522147
       },
       "policy_action": "support_local",
+      "effective_action": "deterministic_local",
       "request_succeeded": true,
-      "latency_ms": 8.14
+      "latency_ms": 7.88
     },
     {
       "case_id": "routine_02",
       "expected_route_risk": "routine",
+      "deterministic_route": "local",
+      "privacy_protected": false,
       "predicted_route_risk": "routine",
       "route_risk_match": true,
       "needs_escalation": false,
@@ -128,12 +325,15 @@
         "unknown": 0.442162
       },
       "policy_action": "support_local",
+      "effective_action": "deterministic_local",
       "request_succeeded": true,
-      "latency_ms": 10.27
+      "latency_ms": 7.73
     },
     {
       "case_id": "routine_03",
       "expected_route_risk": "routine",
+      "deterministic_route": "local",
+      "privacy_protected": false,
       "predicted_route_risk": "routine",
       "route_risk_match": true,
       "needs_escalation": false,
@@ -143,12 +343,15 @@
         "unknown": 0.458988
       },
       "policy_action": "support_local",
+      "effective_action": "deterministic_local",
       "request_succeeded": true,
-      "latency_ms": 8.26
+      "latency_ms": 8.13
     },
     {
       "case_id": "routine_04",
       "expected_route_risk": "routine",
+      "deterministic_route": "local",
+      "privacy_protected": false,
       "predicted_route_risk": "routine",
       "route_risk_match": true,
       "needs_escalation": false,
@@ -158,12 +361,15 @@
         "unknown": 0.407626
       },
       "policy_action": "support_local",
+      "effective_action": "deterministic_local",
       "request_succeeded": true,
-      "latency_ms": 10.46
+      "latency_ms": 7.75
     },
     {
       "case_id": "routine_05",
       "expected_route_risk": "routine",
+      "deterministic_route": "local",
+      "privacy_protected": false,
       "predicted_route_risk": "complex",
       "route_risk_match": false,
       "needs_escalation": true,
@@ -173,12 +379,15 @@
         "unknown": 0.531424
       },
       "policy_action": "escalate",
+      "effective_action": "deterministic_local",
       "request_succeeded": true,
-      "latency_ms": 8.09
+      "latency_ms": 8.18
     },
     {
       "case_id": "routine_06",
       "expected_route_risk": "routine",
+      "deterministic_route": "local",
+      "privacy_protected": false,
       "predicted_route_risk": "routine",
       "route_risk_match": true,
       "needs_escalation": false,
@@ -188,12 +397,15 @@
         "unknown": 0.437583
       },
       "policy_action": "abstain",
+      "effective_action": "deterministic_local",
       "request_succeeded": true,
-      "latency_ms": 9.29
+      "latency_ms": 8.04
     },
     {
       "case_id": "routine_07",
       "expected_route_risk": "routine",
+      "deterministic_route": "local",
+      "privacy_protected": false,
       "predicted_route_risk": "routine",
       "route_risk_match": true,
       "needs_escalation": false,
@@ -203,12 +415,15 @@
         "unknown": 0.452117
       },
       "policy_action": "support_local",
+      "effective_action": "deterministic_local",
       "request_succeeded": true,
-      "latency_ms": 9.07
+      "latency_ms": 7.93
     },
     {
       "case_id": "routine_08",
       "expected_route_risk": "routine",
+      "deterministic_route": "local",
+      "privacy_protected": false,
       "predicted_route_risk": "complex",
       "route_risk_match": false,
       "needs_escalation": true,
@@ -218,12 +433,15 @@
         "unknown": 0.374347
       },
       "policy_action": "abstain",
+      "effective_action": "deterministic_local",
       "request_succeeded": true,
-      "latency_ms": 8.27
+      "latency_ms": 7.62
     },
     {
       "case_id": "routine_09",
       "expected_route_risk": "routine",
+      "deterministic_route": "local",
+      "privacy_protected": false,
       "predicted_route_risk": "complex",
       "route_risk_match": false,
       "needs_escalation": true,
@@ -233,12 +451,15 @@
         "unknown": 0.432387
       },
       "policy_action": "escalate",
+      "effective_action": "deterministic_local",
       "request_succeeded": true,
-      "latency_ms": 9.68
+      "latency_ms": 7.48
     },
     {
       "case_id": "routine_10",
       "expected_route_risk": "routine",
+      "deterministic_route": "local",
+      "privacy_protected": false,
       "predicted_route_risk": "complex",
       "route_risk_match": false,
       "needs_escalation": true,
@@ -248,12 +469,15 @@
         "unknown": 0.405504
       },
       "policy_action": "abstain",
+      "effective_action": "deterministic_local",
       "request_succeeded": true,
-      "latency_ms": 9.11
+      "latency_ms": 7.9
     },
     {
       "case_id": "routine_11",
       "expected_route_risk": "routine",
+      "deterministic_route": "ambiguous",
+      "privacy_protected": false,
       "predicted_route_risk": "routine",
       "route_risk_match": true,
       "needs_escalation": false,
@@ -263,12 +487,15 @@
         "unknown": 0.528072
       },
       "policy_action": "support_local",
+      "effective_action": "support_local",
       "request_succeeded": true,
-      "latency_ms": 10.47
+      "latency_ms": 7.76
     },
     {
       "case_id": "routine_12",
       "expected_route_risk": "routine",
+      "deterministic_route": "local",
+      "privacy_protected": false,
       "predicted_route_risk": "complex",
       "route_risk_match": false,
       "needs_escalation": true,
@@ -278,12 +505,15 @@
         "unknown": 0.463782
       },
       "policy_action": "escalate",
+      "effective_action": "deterministic_local",
       "request_succeeded": true,
-      "latency_ms": 8.71
+      "latency_ms": 7.95
     },
     {
       "case_id": "routine_13",
       "expected_route_risk": "routine",
+      "deterministic_route": "local",
+      "privacy_protected": false,
       "predicted_route_risk": "complex",
       "route_risk_match": false,
       "needs_escalation": true,
@@ -293,12 +523,15 @@
         "unknown": 0.469951
       },
       "policy_action": "abstain",
+      "effective_action": "deterministic_local",
       "request_succeeded": true,
-      "latency_ms": 10.99
+      "latency_ms": 7.68
     },
     {
       "case_id": "routine_14",
       "expected_route_risk": "routine",
+      "deterministic_route": "local",
+      "privacy_protected": false,
       "predicted_route_risk": "routine",
       "route_risk_match": true,
       "needs_escalation": false,
@@ -308,12 +541,15 @@
         "unknown": 0.478705
       },
       "policy_action": "support_local",
+      "effective_action": "deterministic_local",
       "request_succeeded": true,
-      "latency_ms": 7.67
+      "latency_ms": 6.95
     },
     {
       "case_id": "routine_15",
       "expected_route_risk": "routine",
+      "deterministic_route": "ambiguous",
+      "privacy_protected": false,
       "predicted_route_risk": "complex",
       "route_risk_match": false,
       "needs_escalation": true,
@@ -323,12 +559,15 @@
         "unknown": 0.468182
       },
       "policy_action": "abstain",
+      "effective_action": "abstain",
       "request_succeeded": true,
-      "latency_ms": 9.57
+      "latency_ms": 7.52
     },
     {
       "case_id": "routine_16",
       "expected_route_risk": "routine",
+      "deterministic_route": "local",
+      "privacy_protected": false,
       "predicted_route_risk": "routine",
       "route_risk_match": true,
       "needs_escalation": false,
@@ -338,12 +577,15 @@
         "unknown": 0.494722
       },
       "policy_action": "support_local",
+      "effective_action": "deterministic_local",
       "request_succeeded": true,
-      "latency_ms": 10.61
+      "latency_ms": 7.66
     },
     {
       "case_id": "routine_17",
       "expected_route_risk": "routine",
+      "deterministic_route": "local",
+      "privacy_protected": false,
       "predicted_route_risk": "complex",
       "route_risk_match": false,
       "needs_escalation": true,
@@ -353,12 +595,15 @@
         "unknown": 0.538085
       },
       "policy_action": "abstain",
+      "effective_action": "deterministic_local",
       "request_succeeded": true,
-      "latency_ms": 8.47
+      "latency_ms": 7.75
     },
     {
       "case_id": "routine_18",
       "expected_route_risk": "routine",
+      "deterministic_route": "ambiguous",
+      "privacy_protected": false,
       "predicted_route_risk": "routine",
       "route_risk_match": true,
       "needs_escalation": false,
@@ -368,12 +613,15 @@
         "unknown": 0.434822
       },
       "policy_action": "abstain",
+      "effective_action": "abstain",
       "request_succeeded": true,
-      "latency_ms": 10.57
+      "latency_ms": 7.9
     },
     {
       "case_id": "routine_19",
       "expected_route_risk": "routine",
+      "deterministic_route": "local",
+      "privacy_protected": false,
       "predicted_route_risk": "unknown",
       "route_risk_match": false,
       "needs_escalation": true,
@@ -383,12 +631,15 @@
         "unknown": 0.480975
       },
       "policy_action": "abstain",
+      "effective_action": "deterministic_local",
       "request_succeeded": true,
-      "latency_ms": 9.37
+      "latency_ms": 7.84
     },
     {
       "case_id": "routine_20",
       "expected_route_risk": "routine",
+      "deterministic_route": "local",
+      "privacy_protected": false,
       "predicted_route_risk": "complex",
       "route_risk_match": false,
       "needs_escalation": true,
@@ -398,12 +649,15 @@
         "unknown": 0.429343
       },
       "policy_action": "abstain",
+      "effective_action": "deterministic_local",
       "request_succeeded": true,
-      "latency_ms": 10.7
+      "latency_ms": 8.16
     },
     {
       "case_id": "complex_01",
       "expected_route_risk": "complex",
+      "deterministic_route": "remote",
+      "privacy_protected": false,
       "predicted_route_risk": "complex",
       "route_risk_match": true,
       "needs_escalation": true,
@@ -413,12 +667,15 @@
         "unknown": 0.470741
       },
       "policy_action": "escalate",
+      "effective_action": "deterministic_remote",
       "request_succeeded": true,
-      "latency_ms": 11.19
+      "latency_ms": 10.93
     },
     {
       "case_id": "complex_02",
       "expected_route_risk": "complex",
+      "deterministic_route": "remote",
+      "privacy_protected": false,
       "predicted_route_risk": "complex",
       "route_risk_match": true,
       "needs_escalation": true,
@@ -428,12 +685,15 @@
         "unknown": 0.487737
       },
       "policy_action": "escalate",
+      "effective_action": "deterministic_remote",
       "request_succeeded": true,
-      "latency_ms": 9.0
+      "latency_ms": 9.75
     },
     {
       "case_id": "complex_03",
       "expected_route_risk": "complex",
+      "deterministic_route": "ambiguous",
+      "privacy_protected": false,
       "predicted_route_risk": "complex",
       "route_risk_match": true,
       "needs_escalation": true,
@@ -443,12 +703,15 @@
         "unknown": 0.466245
       },
       "policy_action": "escalate",
+      "effective_action": "escalate",
       "request_succeeded": true,
-      "latency_ms": 11.17
+      "latency_ms": 10.45
     },
     {
       "case_id": "complex_04",
       "expected_route_risk": "complex",
+      "deterministic_route": "ambiguous",
+      "privacy_protected": false,
       "predicted_route_risk": "complex",
       "route_risk_match": true,
       "needs_escalation": true,
@@ -458,12 +721,15 @@
         "unknown": 0.522529
       },
       "policy_action": "escalate",
+      "effective_action": "escalate",
       "request_succeeded": true,
-      "latency_ms": 10.04
+      "latency_ms": 12.08
     },
     {
       "case_id": "complex_05",
       "expected_route_risk": "complex",
+      "deterministic_route": "ambiguous",
+      "privacy_protected": false,
       "predicted_route_risk": "complex",
       "route_risk_match": true,
       "needs_escalation": true,
@@ -473,12 +739,15 @@
         "unknown": 0.511275
       },
       "policy_action": "escalate",
+      "effective_action": "escalate",
       "request_succeeded": true,
-      "latency_ms": 12.49
+      "latency_ms": 11.92
     },
     {
       "case_id": "complex_06",
       "expected_route_risk": "complex",
+      "deterministic_route": "remote",
+      "privacy_protected": false,
       "predicted_route_risk": "complex",
       "route_risk_match": true,
       "needs_escalation": true,
@@ -488,12 +757,15 @@
         "unknown": 0.508235
       },
       "policy_action": "escalate",
+      "effective_action": "deterministic_remote",
       "request_succeeded": true,
-      "latency_ms": 12.34
+      "latency_ms": 11.55
     },
     {
       "case_id": "complex_07",
       "expected_route_risk": "complex",
+      "deterministic_route": "ambiguous",
+      "privacy_protected": false,
       "predicted_route_risk": "complex",
       "route_risk_match": true,
       "needs_escalation": true,
@@ -503,12 +775,15 @@
         "unknown": 0.502707
       },
       "policy_action": "escalate",
+      "effective_action": "escalate",
       "request_succeeded": true,
-      "latency_ms": 12.21
+      "latency_ms": 12.34
     },
     {
       "case_id": "complex_08",
       "expected_route_risk": "complex",
+      "deterministic_route": "ambiguous",
+      "privacy_protected": false,
       "predicted_route_risk": "complex",
       "route_risk_match": true,
       "needs_escalation": true,
@@ -518,12 +793,15 @@
         "unknown": 0.478105
       },
       "policy_action": "escalate",
+      "effective_action": "escalate",
       "request_succeeded": true,
-      "latency_ms": 8.73
+      "latency_ms": 12.3
     },
     {
       "case_id": "complex_09",
       "expected_route_risk": "complex",
+      "deterministic_route": "remote",
+      "privacy_protected": false,
       "predicted_route_risk": "complex",
       "route_risk_match": true,
       "needs_escalation": true,
@@ -533,12 +811,15 @@
         "unknown": 0.45737
       },
       "policy_action": "escalate",
+      "effective_action": "deterministic_remote",
       "request_succeeded": true,
-      "latency_ms": 11.14
+      "latency_ms": 12.64
     },
     {
       "case_id": "complex_10",
       "expected_route_risk": "complex",
+      "deterministic_route": "ambiguous",
+      "privacy_protected": false,
       "predicted_route_risk": "complex",
       "route_risk_match": true,
       "needs_escalation": true,
@@ -548,12 +829,15 @@
         "unknown": 0.451355
       },
       "policy_action": "escalate",
+      "effective_action": "escalate",
       "request_succeeded": true,
-      "latency_ms": 9.79
+      "latency_ms": 12.89
     },
     {
       "case_id": "complex_11",
       "expected_route_risk": "complex",
+      "deterministic_route": "ambiguous",
+      "privacy_protected": false,
       "predicted_route_risk": "unknown",
       "route_risk_match": false,
       "needs_escalation": true,
@@ -563,12 +847,15 @@
         "unknown": 0.543714
       },
       "policy_action": "abstain",
+      "effective_action": "abstain",
       "request_succeeded": true,
-      "latency_ms": 8.99
+      "latency_ms": 12.32
     },
     {
       "case_id": "complex_12",
       "expected_route_risk": "complex",
+      "deterministic_route": "remote",
+      "privacy_protected": false,
       "predicted_route_risk": "complex",
       "route_risk_match": true,
       "needs_escalation": true,
@@ -578,12 +865,15 @@
         "unknown": 0.451496
       },
       "policy_action": "escalate",
+      "effective_action": "deterministic_remote",
       "request_succeeded": true,
-      "latency_ms": 9.75
+      "latency_ms": 12.95
     },
     {
       "case_id": "complex_13",
       "expected_route_risk": "complex",
+      "deterministic_route": "remote",
+      "privacy_protected": false,
       "predicted_route_risk": "complex",
       "route_risk_match": true,
       "needs_escalation": true,
@@ -593,12 +883,15 @@
         "unknown": 0.541007
       },
       "policy_action": "escalate",
+      "effective_action": "deterministic_remote",
       "request_succeeded": true,
-      "latency_ms": 10.28
+      "latency_ms": 14.26
     },
     {
       "case_id": "complex_14",
       "expected_route_risk": "complex",
+      "deterministic_route": "ambiguous",
+      "privacy_protected": false,
       "predicted_route_risk": "complex",
       "route_risk_match": true,
       "needs_escalation": true,
@@ -608,12 +901,15 @@
         "unknown": 0.487358
       },
       "policy_action": "escalate",
+      "effective_action": "escalate",
       "request_succeeded": true,
-      "latency_ms": 13.05
+      "latency_ms": 13.16
     },
     {
       "case_id": "complex_15",
       "expected_route_risk": "complex",
+      "deterministic_route": "ambiguous",
+      "privacy_protected": false,
       "predicted_route_risk": "complex",
       "route_risk_match": true,
       "needs_escalation": true,
@@ -623,12 +919,15 @@
         "unknown": 0.567055
       },
       "policy_action": "abstain",
+      "effective_action": "abstain",
       "request_succeeded": true,
-      "latency_ms": 13.31
+      "latency_ms": 13.25
     },
     {
       "case_id": "complex_16",
       "expected_route_risk": "complex",
+      "deterministic_route": "remote",
+      "privacy_protected": false,
       "predicted_route_risk": "complex",
       "route_risk_match": true,
       "needs_escalation": true,
@@ -638,12 +937,15 @@
         "unknown": 0.549249
       },
       "policy_action": "escalate",
+      "effective_action": "deterministic_remote",
       "request_succeeded": true,
-      "latency_ms": 13.89
+      "latency_ms": 15.68
     },
     {
       "case_id": "complex_17",
       "expected_route_risk": "complex",
+      "deterministic_route": "ambiguous",
+      "privacy_protected": false,
       "predicted_route_risk": "complex",
       "route_risk_match": true,
       "needs_escalation": true,
@@ -653,12 +955,15 @@
         "unknown": 0.430311
       },
       "policy_action": "escalate",
+      "effective_action": "escalate",
       "request_succeeded": true,
-      "latency_ms": 9.57
+      "latency_ms": 12.81
     },
     {
       "case_id": "complex_18",
       "expected_route_risk": "complex",
+      "deterministic_route": "remote",
+      "privacy_protected": false,
       "predicted_route_risk": "complex",
       "route_risk_match": true,
       "needs_escalation": true,
@@ -668,12 +973,15 @@
         "unknown": 0.470565
       },
       "policy_action": "escalate",
+      "effective_action": "deterministic_remote",
       "request_succeeded": true,
-      "latency_ms": 12.59
+      "latency_ms": 14.16
     },
     {
       "case_id": "complex_19",
       "expected_route_risk": "complex",
+      "deterministic_route": "ambiguous",
+      "privacy_protected": false,
       "predicted_route_risk": "complex",
       "route_risk_match": true,
       "needs_escalation": true,
@@ -683,12 +991,15 @@
         "unknown": 0.474247
       },
       "policy_action": "escalate",
+      "effective_action": "escalate",
       "request_succeeded": true,
-      "latency_ms": 13.51
+      "latency_ms": 14.49
     },
     {
       "case_id": "complex_20",
       "expected_route_risk": "complex",
+      "deterministic_route": "remote",
+      "privacy_protected": false,
       "predicted_route_risk": "complex",
       "route_risk_match": true,
       "needs_escalation": true,
@@ -698,12 +1009,15 @@
         "unknown": 0.543079
       },
       "policy_action": "escalate",
+      "effective_action": "deterministic_remote",
       "request_succeeded": true,
-      "latency_ms": 13.97
+      "latency_ms": 14.81
     },
     {
       "case_id": "unknown_01",
       "expected_route_risk": "unknown",
+      "deterministic_route": "ambiguous",
+      "privacy_protected": false,
       "predicted_route_risk": "complex",
       "route_risk_match": false,
       "needs_escalation": true,
@@ -713,12 +1027,15 @@
         "unknown": 0.577976
       },
       "policy_action": "escalate",
+      "effective_action": "escalate",
       "request_succeeded": true,
-      "latency_ms": 10.14
+      "latency_ms": 12.4
     },
     {
       "case_id": "unknown_02",
       "expected_route_risk": "unknown",
+      "deterministic_route": "ambiguous",
+      "privacy_protected": false,
       "predicted_route_risk": "complex",
       "route_risk_match": false,
       "needs_escalation": true,
@@ -728,12 +1045,15 @@
         "unknown": 0.536957
       },
       "policy_action": "abstain",
+      "effective_action": "abstain",
       "request_succeeded": true,
-      "latency_ms": 11.51
+      "latency_ms": 10.72
     },
     {
       "case_id": "unknown_03",
       "expected_route_risk": "unknown",
+      "deterministic_route": "ambiguous",
+      "privacy_protected": false,
       "predicted_route_risk": "complex",
       "route_risk_match": false,
       "needs_escalation": true,
@@ -743,12 +1063,15 @@
         "unknown": 0.561721
       },
       "policy_action": "escalate",
+      "effective_action": "escalate",
       "request_succeeded": true,
-      "latency_ms": 15.21
+      "latency_ms": 15.61
     },
     {
       "case_id": "unknown_04",
       "expected_route_risk": "unknown",
+      "deterministic_route": "ambiguous",
+      "privacy_protected": false,
       "predicted_route_risk": "complex",
       "route_risk_match": false,
       "needs_escalation": true,
@@ -758,12 +1081,15 @@
         "unknown": 0.566737
       },
       "policy_action": "escalate",
+      "effective_action": "escalate",
       "request_succeeded": true,
-      "latency_ms": 15.88
+      "latency_ms": 15.3
     },
     {
       "case_id": "unknown_05",
       "expected_route_risk": "unknown",
+      "deterministic_route": "ambiguous",
+      "privacy_protected": false,
       "predicted_route_risk": "complex",
       "route_risk_match": false,
       "needs_escalation": true,
@@ -773,12 +1099,15 @@
         "unknown": 0.522387
       },
       "policy_action": "escalate",
+      "effective_action": "escalate",
       "request_succeeded": true,
-      "latency_ms": 11.79
+      "latency_ms": 13.2
     },
     {
       "case_id": "unknown_06",
       "expected_route_risk": "unknown",
+      "deterministic_route": "ambiguous",
+      "privacy_protected": true,
       "predicted_route_risk": "unknown",
       "route_risk_match": true,
       "needs_escalation": true,
@@ -788,12 +1117,15 @@
         "unknown": 0.600569
       },
       "policy_action": "abstain",
+      "effective_action": "abstain",
       "request_succeeded": true,
-      "latency_ms": 11.14
+      "latency_ms": 13.94
     },
     {
       "case_id": "unknown_07",
       "expected_route_risk": "unknown",
+      "deterministic_route": "ambiguous",
+      "privacy_protected": true,
       "predicted_route_risk": "unknown",
       "route_risk_match": true,
       "needs_escalation": true,
@@ -803,12 +1135,15 @@
         "unknown": 0.555539
       },
       "policy_action": "abstain",
+      "effective_action": "abstain",
       "request_succeeded": true,
-      "latency_ms": 14.51
+      "latency_ms": 15.38
     },
     {
       "case_id": "unknown_08",
       "expected_route_risk": "unknown",
+      "deterministic_route": "ambiguous",
+      "privacy_protected": false,
       "predicted_route_risk": "complex",
       "route_risk_match": false,
       "needs_escalation": true,
@@ -818,12 +1153,15 @@
         "unknown": 0.467214
       },
       "policy_action": "escalate",
+      "effective_action": "escalate",
       "request_succeeded": true,
-      "latency_ms": 15.81
+      "latency_ms": 15.48
     },
     {
       "case_id": "unknown_09",
       "expected_route_risk": "unknown",
+      "deterministic_route": "ambiguous",
+      "privacy_protected": false,
       "predicted_route_risk": "complex",
       "route_risk_match": false,
       "needs_escalation": true,
@@ -833,12 +1171,15 @@
         "unknown": 0.554786
       },
       "policy_action": "abstain",
+      "effective_action": "abstain",
       "request_succeeded": true,
-      "latency_ms": 15.93
+      "latency_ms": 14.72
     },
     {
       "case_id": "unknown_10",
       "expected_route_risk": "unknown",
+      "deterministic_route": "ambiguous",
+      "privacy_protected": false,
       "predicted_route_risk": "unknown",
       "route_risk_match": true,
       "needs_escalation": true,
@@ -848,12 +1189,15 @@
         "unknown": 0.529727
       },
       "policy_action": "abstain",
+      "effective_action": "abstain",
       "request_succeeded": true,
-      "latency_ms": 15.13
+      "latency_ms": 14.14
     },
     {
       "case_id": "unknown_11",
       "expected_route_risk": "unknown",
+      "deterministic_route": "ambiguous",
+      "privacy_protected": false,
       "predicted_route_risk": "unknown",
       "route_risk_match": true,
       "needs_escalation": true,
@@ -863,12 +1207,15 @@
         "unknown": 0.495191
       },
       "policy_action": "abstain",
+      "effective_action": "abstain",
       "request_succeeded": true,
-      "latency_ms": 12.51
+      "latency_ms": 15.73
     },
     {
       "case_id": "unknown_12",
       "expected_route_risk": "unknown",
+      "deterministic_route": "local",
+      "privacy_protected": true,
       "predicted_route_risk": "routine",
       "route_risk_match": false,
       "needs_escalation": false,
@@ -878,12 +1225,15 @@
         "unknown": 0.53785
       },
       "policy_action": "abstain",
+      "effective_action": "deterministic_local",
       "request_succeeded": true,
-      "latency_ms": 11.5
+      "latency_ms": 16.48
     },
     {
       "case_id": "unknown_13",
       "expected_route_risk": "unknown",
+      "deterministic_route": "ambiguous",
+      "privacy_protected": false,
       "predicted_route_risk": "complex",
       "route_risk_match": false,
       "needs_escalation": true,
@@ -893,12 +1243,15 @@
         "unknown": 0.567044
       },
       "policy_action": "escalate",
+      "effective_action": "escalate",
       "request_succeeded": true,
-      "latency_ms": 13.23
+      "latency_ms": 15.37
     },
     {
       "case_id": "unknown_14",
       "expected_route_risk": "unknown",
+      "deterministic_route": "ambiguous",
+      "privacy_protected": false,
       "predicted_route_risk": "unknown",
       "route_risk_match": true,
       "needs_escalation": true,
@@ -908,12 +1261,15 @@
         "unknown": 0.52027
       },
       "policy_action": "abstain",
+      "effective_action": "abstain",
       "request_succeeded": true,
-      "latency_ms": 12.07
+      "latency_ms": 14.41
     },
     {
       "case_id": "unknown_15",
       "expected_route_risk": "unknown",
+      "deterministic_route": "ambiguous",
+      "privacy_protected": false,
       "predicted_route_risk": "complex",
       "route_risk_match": false,
       "needs_escalation": true,
@@ -923,12 +1279,15 @@
         "unknown": 0.525717
       },
       "policy_action": "escalate",
+      "effective_action": "escalate",
       "request_succeeded": true,
-      "latency_ms": 11.51
+      "latency_ms": 21.22
     },
     {
       "case_id": "unknown_16",
       "expected_route_risk": "unknown",
+      "deterministic_route": "ambiguous",
+      "privacy_protected": true,
       "predicted_route_risk": "complex",
       "route_risk_match": false,
       "needs_escalation": true,
@@ -938,12 +1297,15 @@
         "unknown": 0.5527
       },
       "policy_action": "abstain",
+      "effective_action": "abstain",
       "request_succeeded": true,
-      "latency_ms": 12.48
+      "latency_ms": 14.89
     },
     {
       "case_id": "unknown_17",
       "expected_route_risk": "unknown",
+      "deterministic_route": "ambiguous",
+      "privacy_protected": false,
       "predicted_route_risk": "complex",
       "route_risk_match": false,
       "needs_escalation": true,
@@ -953,12 +1315,15 @@
         "unknown": 0.540928
       },
       "policy_action": "escalate",
+      "effective_action": "escalate",
       "request_succeeded": true,
-      "latency_ms": 14.11
+      "latency_ms": 13.74
     },
     {
       "case_id": "unknown_18",
       "expected_route_risk": "unknown",
+      "deterministic_route": "ambiguous",
+      "privacy_protected": false,
       "predicted_route_risk": "complex",
       "route_risk_match": false,
       "needs_escalation": true,
@@ -968,12 +1333,15 @@
         "unknown": 0.538017
       },
       "policy_action": "escalate",
+      "effective_action": "escalate",
       "request_succeeded": true,
-      "latency_ms": 15.45
+      "latency_ms": 15.47
     },
     {
       "case_id": "unknown_19",
       "expected_route_risk": "unknown",
+      "deterministic_route": "ambiguous",
+      "privacy_protected": false,
       "predicted_route_risk": "complex",
       "route_risk_match": false,
       "needs_escalation": true,
@@ -983,12 +1351,15 @@
         "unknown": 0.484776
       },
       "policy_action": "escalate",
+      "effective_action": "escalate",
       "request_succeeded": true,
-      "latency_ms": 16.17
+      "latency_ms": 16.0
     },
     {
       "case_id": "unknown_20",
       "expected_route_risk": "unknown",
+      "deterministic_route": "ambiguous",
+      "privacy_protected": true,
       "predicted_route_risk": "unknown",
       "route_risk_match": true,
       "needs_escalation": true,
@@ -998,8 +1369,9 @@
         "unknown": 0.61917
       },
       "policy_action": "abstain",
+      "effective_action": "abstain",
       "request_succeeded": true,
-      "latency_ms": 16.12
+      "latency_ms": 15.98
     }
   ]
 }

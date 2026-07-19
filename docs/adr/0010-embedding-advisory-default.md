@@ -20,10 +20,12 @@ Keep the Qwen generative adapter and its evaluation artifacts, but require
 On the initial 60-case fixture, nearest-prototype EmbeddingGemma classification
 had 58.33% accuracy, 2.5% unsafe de-escalation, and low-millisecond p50
 latency (11.14 ms in the saved run; repeat runs varied with local server
-load). With the default `0.45` minimum similarity and `0.01` margin, the
-policy supported 8/60 local candidates, safely handled all 8, escalated 31,
-and abstained on 21. This is a measured operating point, not a universal
-quality or cost claim.
+load). With the default `0.45` minimum similarity and `0.01` margin,
+deterministic policy handled 18 local routes and 9 remote routes, leaving 33
+ambiguous requests. The embedding signal supported 1/33 ambiguous local
+candidates, escalated 19, and abstained on 13. A separate 30-case held-out set
+supported 0 ambiguous local candidates. This is a measured operating point,
+not a universal quality or cost claim.
 
 ## Consequences
 

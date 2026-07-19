@@ -86,7 +86,13 @@ def fast_path(
             sensitivity=sensitivity, confidence=0.9, recommended_tier="cheap_remote",
             rationale_summary="Tool use requires a declared and measured tool-call capability.",
         )
-    if any(word in text for word in ("write code", "debug", "implement", "refactor", "function", "python")):
+    coding_markers = ("write code", "debug", "implement", "refactor", "function", "python")
+    high_risk_coding_markers = (
+        "production", "refactor", "concurrency", "race condition", "secure", "authentication",
+        "credential", "rotation", "revocation", "robust", "streaming", "cancellation", "backpressure",
+        "retries", "observability", "parser", "service", "services",
+    )
+    if any(word in text for word in coding_markers) and not any(marker in text for marker in high_risk_coding_markers):
         return RoutingDecision(
             intent="coding", complexity="medium", required_capabilities=sorted(derived_capabilities), sensitivity=sensitivity,
             confidence=0.86, recommended_tier="local",

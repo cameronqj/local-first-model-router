@@ -36,6 +36,10 @@ def test_tool_request_is_not_misclassified_as_local_coding():
     assert decision.recommended_tier == "cheap_remote"
 
 
+def test_high_risk_coding_request_is_left_for_advisory_escalation():
+    assert fast_path([{"role": "user", "content": "Refactor a production API client."}]) is None
+
+
 def test_explicit_model_override_wins(local_backend, remote_backend):
     router = Router(backends=[local_backend, remote_backend], classifier=FakeClassifier(decision()))
     plan = router.route([{"role": "user", "content": "hello"}], requested_model="local-model")

@@ -50,11 +50,15 @@ de-escalation. EmbeddingGemma 300M reached 58.33% nearest-prototype accuracy
 with 2.5% baseline unsafe de-escalation and low-millisecond latency. The saved
 run measured p50/p95 of 11.14/15.88 ms after a 49.98 ms prototype warm-up;
 repeat warmed runs ranged roughly from 8/9 to 17/22 ms under local server load.
-At the default similarity/margin thresholds, the policy produced 0% unsafe
-de-escalation, safely supported 8/60 local candidates, escalated 31/60, and
-abstained on 21/60. These are fixture-specific measurements, not model rankings
-or quality guarantees. See the [experiment log](docs/experiment-log.md) and
-redacted [evaluation artifacts](eval/results/).
+Metric semantics now separate deterministic policy from the embedding signal.
+On the development fixture, deterministic policy produced 18 local routes, 9
+remote routes, and 33 ambiguous cases; only 1 ambiguous case became an
+embedding-supported local candidate. On the held-out fixture, the corresponding
+counts were 10, 5, 15, and 0. Effective unsafe de-escalation was 0% on both
+sets. These are fixture-specific measurements, not model rankings or quality
+guarantees. Actual backend executions and cost savings have not been measured.
+See the [experiment log](docs/experiment-log.md) and redacted [evaluation
+artifacts](eval/results/).
 
 Initial build tracking: [GitHub Issue #1](https://github.com/cameronqj/local-first-model-router/issues/1).
 

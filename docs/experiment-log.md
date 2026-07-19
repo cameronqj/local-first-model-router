@@ -98,11 +98,25 @@ roughly from 8/9 to 17/22 ms under local server load. Schema validity is not
 applicable because the model does not generate a routing object.
 
 With the default conservative policy (`routine_min_similarity=0.45`,
-`routine_min_margin=0.01`), unsafe de-escalation was 0% (0/40), 8/60 requests
-were safely supported as local candidates, 31/60 were direct escalations, and
-21/60 abstained. The 0% point is the selected operating point for now; higher
-local coverage requires further fixture and task evaluation. The risk/coverage
-curve is saved in the artifact.
+`routine_min_margin=0.01`), the independent all-case embedding signal had 0%
+unsafe de-escalation, but the actual deterministic-first path had 18 local
+routes, 9 remote routes, and 33 ambiguous cases. Only 1/33 ambiguous cases was
+supported locally by the embedding signal; 19 escalated and 13 abstained. The
+effective policy had 0% unsafe de-escalation after high-risk coding requests
+were removed from the local fast path. Actual backend executions were not run.
+
+The artifact contains a 25-point threshold table over similarity and margin.
+Representative development-set rows are:
+
+| Similarity | Margin | Safe local coverage | Unsafe de-escalation | Abstention | Remote |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 0.40 | 0.00 | 3.33% | 0% | 21.21% | 72.73% |
+| 0.45 | 0.01 | 1.67% | 0% | 39.39% | 57.58% |
+| 0.50 | 0.01 | 1.67% | 0% | 42.42% | 54.55% |
+| 0.55 | 0.01 | 1.67% | 0% | 75.76% | 21.21% |
+
+The current thresholds remain the safe default. The risk/coverage table is
+saved in the artifact; loosening them requires held-out support.
 
 This is a zero-shot prototype baseline, not a tuned semantic classifier. It is
 promising as a fast advisory signal, but deterministic policy remains
@@ -111,6 +125,18 @@ cost savings. EmbeddingGemma is now the default ambiguous-request signal;
 Qwen remains available only through the explicit generative adapter.
 
 Artifact: [`embeddinggemma-300m-q8_0-60.json`](../eval/results/embeddinggemma-300m-q8_0-60.json).
+
+## 2026-07-18 — Held-out embedding evaluation
+
+A separate 30-case held-out fixture was added after the development fixture and
+was not used to select thresholds. It contained 10 routine, 10 complex, and 10
+unknown cases. Embedding requests succeeded 30/30. Deterministic policy
+produced 10 local routes, 5 remote routes, and 15 ambiguous cases. At the
+unchanged default thresholds, the embedding signal supported 0 ambiguous local
+candidates, escalated 7, and abstained on 8. Effective unsafe de-escalation was
+0%; actual executions and cost savings remain unmeasured.
+
+Artifact: [`embeddinggemma-300m-q8_0-held-out.json`](../eval/results/embeddinggemma-300m-q8_0-held-out.json).
 
 ## 2026-07-18 — FunctionGemma native tool-call probe
 

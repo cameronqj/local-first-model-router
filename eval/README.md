@@ -44,7 +44,7 @@ python3 eval/run_embedding_eval.py \
 
 For this experiment, schema validation is `not_applicable`; the report instead
 contains embedding request success rate, nearest-prototype accuracy, the
-thresholded policy operating point, risk/coverage curve, unsafe
+thresholded policy operating point, threshold risk/coverage table, unsafe
 de-escalation, safe local traffic, remote escalation, abstention, and latency.
 The default operating point is a minimum routine similarity of `0.45` and a
 top-vs-runner-up margin of `0.01`:
@@ -61,4 +61,10 @@ python3 eval/run_embedding_eval.py \
 This is a zero-shot prototype baseline, not a tuned semantic router or
 evidence of universal embedding quality. The report separates prototype
 warm-up latency from per-request p50/p95 latency. Estimated cost savings are
-not measured by this repository.
+not measured by this repository. It also separates deterministic routes from
+embedding-supported candidates and records actual executions as `null` for
+classification-only runs.
+
+The 60-case fixture is the development set. Repeat the same command with
+`--cases eval/classifier_cases_held_out.json` and a separate output path for
+held-out evidence. Thresholds must be selected using development data only.
