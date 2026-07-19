@@ -283,14 +283,22 @@ class RouterService:
         )
         session_id = _session_id(body, session_header)
         # Sanitized request-shape diagnostic: enough to see whether a harness
-        # supplies a session id (and whether it is stable across turns) without
-        # recording any message content. Emitted at DEBUG; use `serve --debug`.
+        # supplies a session id (and whether it is stable across turns), how the
+        # message array is shaped, and what sensitivity a turn resolved to —
+        # without recording any message content. Emitted at DEBUG (serve --debug).
         if _LOGGER.isEnabledFor(logging.DEBUG):
+            role_counts: dict[str, int] = {}
+            for message in messages:
+                role = str(message.get("role", "?"))
+                role_counts[role] = role_counts.get(role, 0) + 1
             _LOGGER.debug(
-                "request_shape endpoint=%s session_source=%s session_fp=%s body_keys=%s",
+                "request_shape endpoint=%s session_source=%s session_fp=%s msgs=%d roles=%s inferred_sensitivity=%s body_keys=%s",
                 endpoint_capability,
                 _session_source(body, session_header),
                 hashlib.sha256(session_id.encode("utf-8")).hexdigest()[:12] if session_id else "-",
+                len(messages),
+                ",".join(f"{role}:{count}" for role, count in sorted(role_counts.items())),
+                request_sensitivity,
                 ",".join(sorted(k for k in body.keys())),
             )
         effective_sensitivity = self.sensitivity_store.elevate(session_id, request_sensitivity)
