@@ -51,6 +51,15 @@ class ProviderError(RouterError):
 
     reason_code = "provider_error"
 
-    def __init__(self, message: str, *, backend: str = "unknown") -> None:
+    def __init__(
+        self,
+        message: str,
+        *,
+        backend: str = "unknown",
+        status_code: Optional[int] = None,
+        operation: Optional[str] = None,
+    ) -> None:
         super().__init__(message)
         self.backend = backend
+        self.status_code = status_code
+        self.operation = operation

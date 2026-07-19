@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+import time
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from typing import Any, Literal, Optional
@@ -12,6 +14,7 @@ from .catalog import ModelRecord
 from .errors import ProviderError
 
 BackendTier = Literal["local", "cheap_remote", "premium_remote"]
+_LOGGER = logging.getLogger("local_first_model_router.backends")
 
 
 @dataclass
@@ -25,6 +28,8 @@ class Backend:
     client: Optional[httpx.Client] = None
     api_key: Optional[str] = None
     on_demand_model_id: Optional[str] = None
+    cold_start_retry_attempts: int = 2
+    cold_start_retry_delay_seconds: float = 0.25
 
     def _headers(self) -> dict[str, str]:
         if self.api_key and (self.client is None or "authorization" not in self.client.headers):
@@ -48,6 +53,19 @@ class Backend:
             ),
             None,
         )
+
+    def _should_retry_cold_start(self, payload: dict[str, Any], *, status_code: Optional[int], attempt: int) -> bool:
+        return (
+            self.on_demand_model_id is not None
+            and payload.get("model") == self.on_demand_model_id
+            and attempt < self.cold_start_retry_attempts
+            and (status_code is None or status_code in {500, 502, 503, 504})
+        )
+
+    def _wait_before_cold_start_retry(self, attempt: int) -> None:
+        delay = self.cold_start_retry_delay_seconds * (2**attempt)
+        if delay > 0:
+            time.sleep(delay)
 
     def has_model(self, model_id: str) -> bool:
         return any(record.id == model_id for record in self.models)
@@ -75,25 +93,72 @@ class Backend:
         url = f"{self.base_url.rstrip('/')}/{endpoint}"
         own_client = self.client is None
         client = self.client or httpx.Client(timeout=60.0)
+        attempt = 0
         try:
-            response = client.post(url, json=payload, headers=self._headers())
+            while True:
+                try:
+                    response = client.post(url, json=payload, headers=self._headers())
+                except httpx.HTTPError:
+                    if not self._should_retry_cold_start(payload, status_code=None, attempt=attempt):
+                        raise
+                    _LOGGER.debug("retrying pinned local request after transport failure attempt=%d", attempt + 1)
+                    self._wait_before_cold_start_retry(attempt)
+                    attempt += 1
+                    continue
+                if response.status_code >= 400 and self._should_retry_cold_start(
+                    payload, status_code=response.status_code, attempt=attempt
+                ):
+                    _LOGGER.debug(
+                        "retrying pinned local request after HTTP %d attempt=%d",
+                        response.status_code,
+                        attempt + 1,
+                    )
+                    response.close()
+                    self._wait_before_cold_start_retry(attempt)
+                    attempt += 1
+                    continue
+                break
             if response.status_code >= 400:
-                raise ProviderError(f"backend returned HTTP {response.status_code}", backend=self.name)
+                raise ProviderError(
+                    f"backend returned HTTP {response.status_code}",
+                    backend=self.name,
+                    status_code=response.status_code,
+                    operation=endpoint,
+                )
             body = response.json()
             if not isinstance(body, dict):
-                raise ProviderError("backend returned a non-object response", backend=self.name)
+                raise ProviderError(
+                    "backend returned a non-object response",
+                    backend=self.name,
+                    status_code=response.status_code,
+                    operation=endpoint,
+                )
             if endpoint == "chat/completions" and payload.get("stream") is not True:
                 choices = body.get("choices")
                 if not isinstance(choices, list) or not choices:
-                    raise ProviderError("backend returned no choices", backend=self.name)
+                    raise ProviderError(
+                        "backend returned no choices",
+                        backend=self.name,
+                        status_code=response.status_code,
+                        operation=endpoint,
+                    )
                 message = choices[0].get("message") if isinstance(choices[0], dict) else None
                 if isinstance(message, dict) and not message.get("content") and not message.get("tool_calls"):
-                    raise ProviderError("backend returned empty assistant content", backend=self.name)
+                    raise ProviderError(
+                        "backend returned empty assistant content",
+                        backend=self.name,
+                        status_code=response.status_code,
+                        operation=endpoint,
+                    )
             return body
         except ProviderError:
             raise
         except (httpx.HTTPError, ValueError) as exc:
-            raise ProviderError(f"backend request failed: {type(exc).__name__}", backend=self.name) from exc
+            raise ProviderError(
+                f"backend request failed: {type(exc).__name__}",
+                backend=self.name,
+                operation=endpoint,
+            ) from exc
         finally:
             if own_client:
                 client.close()
@@ -113,17 +178,40 @@ class Backend:
         own_client = self.client is None
         client = self.client or httpx.Client(timeout=60.0)
         response: Optional[httpx.Response] = None
+        attempt = 0
         try:
             # Open the upstream stream before returning an iterator. This makes
             # an upstream 4xx/5xx catchable by FastAPI before it sends a 200
             # StreamingResponse header to the client.
-            request = client.build_request("POST", url, json=payload, headers=self._headers())
-            response = client.send(request, stream=True)
+            while True:
+                try:
+                    request = client.build_request("POST", url, json=payload, headers=self._headers())
+                    response = client.send(request, stream=True)
+                except httpx.HTTPError:
+                    if not self._should_retry_cold_start(payload, status_code=None, attempt=attempt):
+                        raise
+                    self._wait_before_cold_start_retry(attempt)
+                    attempt += 1
+                    continue
+                if response.status_code >= 400 and self._should_retry_cold_start(
+                    payload, status_code=response.status_code, attempt=attempt
+                ):
+                    response.close()
+                    response = None
+                    self._wait_before_cold_start_retry(attempt)
+                    attempt += 1
+                    continue
+                break
             if response.status_code >= 400:
                 status_code = response.status_code
                 response.close()
                 response = None
-                raise ProviderError(f"backend returned HTTP {status_code}", backend=self.name)
+                raise ProviderError(
+                    f"backend returned HTTP {status_code}",
+                    backend=self.name,
+                    status_code=status_code,
+                    operation=endpoint,
+                )
 
             def body() -> Iterator[bytes]:
                 try:
@@ -151,7 +239,11 @@ class Backend:
                 response.close()
             if own_client:
                 client.close()
-            raise ProviderError(f"backend stream failed: {type(exc).__name__}", backend=self.name) from exc
+            raise ProviderError(
+                f"backend stream failed: {type(exc).__name__}",
+                backend=self.name,
+                operation=endpoint,
+            ) from exc
 
     def health_check(self, *, timeout_seconds: float = 2.0) -> bool:
         own_client = self.client is None
@@ -174,8 +266,29 @@ class Backend:
 class LlamaCppBackend(Backend):
     """Named adapter for a local llama.cpp-compatible OpenAI server."""
 
-    def __init__(self, *, name: str = "local-llama", base_url: str, models: Optional[list[ModelRecord]] = None, client: Optional[httpx.Client] = None, api_key: Optional[str] = None, on_demand_model_id: Optional[str] = None) -> None:
-        super().__init__(name=name, tier="local", base_url=base_url, models=models or [], client=client, api_key=api_key, on_demand_model_id=on_demand_model_id)
+    def __init__(
+        self,
+        *,
+        name: str = "local-llama",
+        base_url: str,
+        models: Optional[list[ModelRecord]] = None,
+        client: Optional[httpx.Client] = None,
+        api_key: Optional[str] = None,
+        on_demand_model_id: Optional[str] = None,
+        cold_start_retry_attempts: int = 2,
+        cold_start_retry_delay_seconds: float = 0.25,
+    ) -> None:
+        super().__init__(
+            name=name,
+            tier="local",
+            base_url=base_url,
+            models=models or [],
+            client=client,
+            api_key=api_key,
+            on_demand_model_id=on_demand_model_id,
+            cold_start_retry_attempts=cold_start_retry_attempts,
+            cold_start_retry_delay_seconds=cold_start_retry_delay_seconds,
+        )
 
 
 class OpenAICompatibleBackend(Backend):

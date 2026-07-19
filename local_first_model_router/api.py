@@ -48,6 +48,27 @@ def _sanitized_message_role(value: Any) -> str:
     return value if isinstance(value, str) and value in _KNOWN_MESSAGE_ROLES else "unknown"
 
 
+def _message_shape(messages: list[dict[str, Any]]) -> dict[str, Any]:
+    """Return request-shape metadata without retaining message content."""
+
+    roles: dict[str, int] = {}
+    content_types: dict[str, int] = {}
+    tool_call_count = 0
+    for message in messages:
+        role = _sanitized_message_role(message.get("role"))
+        roles[role] = roles.get(role, 0) + 1
+        content_type = type(message.get("content")).__name__
+        content_types[content_type] = content_types.get(content_type, 0) + 1
+        calls = message.get("tool_calls")
+        if isinstance(calls, list):
+            tool_call_count += len(calls)
+    return {
+        "message_roles": roles,
+        "message_content_types": content_types,
+        "message_tool_call_count": tool_call_count,
+    }
+
+
 def _elapsed_ms(started: float) -> float:
     return round(max(0.0, (time.perf_counter() - started) * 1000), 2)
 
@@ -294,17 +315,14 @@ class RouterService:
         # message array is shaped, and what sensitivity a turn resolved to —
         # without recording any message content. Emitted at DEBUG (serve --debug).
         if _LOGGER.isEnabledFor(logging.DEBUG):
-            role_counts: dict[str, int] = {}
-            for message in messages:
-                role = _sanitized_message_role(message.get("role"))
-                role_counts[role] = role_counts.get(role, 0) + 1
+            shape = _message_shape(messages)
             _LOGGER.debug(
                 "request_shape endpoint=%s session_source=%s session_fp=%s msgs=%d roles=%s inferred_sensitivity=%s body_keys=%s",
                 endpoint_capability,
                 _session_source(body, session_header),
                 hashlib.sha256(session_id.encode("utf-8")).hexdigest()[:12] if session_id else "-",
                 len(messages),
-                ",".join(f"{role}:{count}" for role, count in sorted(role_counts.items())),
+                ",".join(f"{role}:{count}" for role, count in sorted(shape["message_roles"].items())),
                 request_sensitivity,
                 ",".join(sorted(k for k in body.keys())),
             )
@@ -323,6 +341,15 @@ class RouterService:
         # Router controls are local extensions; do not send them to providers.
         forwarded.pop("router", None)
         forwarded.pop("provider", None)
+        request_shape = {
+            "endpoint": endpoint_capability,
+            "stream": forwarded.get("stream") is True,
+            "message_count": len(messages),
+            "tool_count": len(forwarded.get("tools", [])) if isinstance(forwarded.get("tools"), list) else 0,
+            "has_response_format": isinstance(forwarded.get("response_format"), dict),
+            "body_keys": sorted(str(key) for key in forwarded),
+            **_message_shape(messages),
+        }
         backend = next(backend for backend in self.router.backends if backend.name == plan.backend_name)
         started = time.perf_counter()
         try:
@@ -337,6 +364,9 @@ class RouterService:
                 latency_ms=_elapsed_ms(started),
                 completion_status="provider_error",
                 error_type=type(exc).__name__,
+                error_status_code=exc.status_code,
+                error_operation=exc.operation,
+                request_shape=request_shape,
                 streamed=forwarded.get("stream") is True,
             )
             raise
@@ -355,6 +385,9 @@ class RouterService:
         ttft_ms: Optional[float] = None,
         completion_status: str = "completed",
         error_type: Optional[str] = None,
+        error_status_code: Optional[int] = None,
+        error_operation: Optional[str] = None,
+        request_shape: Optional[dict[str, Any]] = None,
         streamed: bool = False,
     ) -> None:
         self.router.audit.record_usage(
@@ -368,6 +401,9 @@ class RouterService:
                 ttft_ms=ttft_ms,
                 completion_status=completion_status,
                 error_type=error_type,
+                error_status_code=error_status_code,
+                error_operation=error_operation,
+                request_shape=request_shape,
                 streamed=streamed,
             )
         )

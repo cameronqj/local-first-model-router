@@ -156,6 +156,9 @@ def test_provider_error_is_distinct_from_routing_error(local_backend):
     assert usage_event.accounting_status == "unreported"
     assert usage_event.completion_status == "provider_error"
     assert usage_event.error_type == "ProviderError"
+    assert usage_event.error_status_code == 500
+    assert usage_event.error_operation == "chat/completions"
+    assert usage_event.request_shape["stream"] is False
     assert usage_event.latency_ms >= 0
 
 

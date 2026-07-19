@@ -218,7 +218,7 @@ def _read_audit(path: Path) -> dict[str, Any]:
     ]
     usage = [record for record in records if record.get("event_type") == "route_usage"]
     usage_records = [
-        {key: event.get(key) for key in ("trace_id", "selected_tier", "completion_status", "error_type")}
+        {key: event.get(key) for key in ("trace_id", "selected_tier", "completion_status", "error_type", "error_status_code", "error_operation", "request_shape")}
         for event in usage
     ]
     totals = {
@@ -316,7 +316,7 @@ def _router_config(args: argparse.Namespace, *, arm: str, audit_path: Path, toke
             "unknown_sensitivity_mode": "public",
             "fallback_tiers": {"local": ["premium_remote"], "cheap_remote": ["premium_remote"], "premium_remote": []},
         },
-        "logging": {"level": "INFO", "audit_log_path": str(audit_path), "debug": False},
+        "logging": {"level": "DEBUG" if args.debug else "INFO", "audit_log_path": str(audit_path), "debug": args.debug},
         "security": {"ingress_token_env": token_env},
     }
 
@@ -415,8 +415,8 @@ def _run_arm(args: argparse.Namespace, *, arm: str, repeat: int, tasks: list[Tas
         [sys.executable, "-m", "local_first_model_router.cli", "serve", "--config", str(config_path), "--host", args.router_host, "--port", str(port)],
         cwd=args.repo,
         env=env,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
+        stdout=None if args.debug else subprocess.DEVNULL,
+        stderr=None if args.debug else subprocess.DEVNULL,
     )
     aborted_early = False
     abort_reason: Optional[str] = None
@@ -607,6 +607,7 @@ def main() -> int:
     parser.add_argument("--router-port", type=int, default=0, help="fixed base port; 0 allocates an ephemeral port")
     parser.add_argument("--task-timeout", type=float, default=300.0)
     parser.add_argument("--auto", action="store_true", help="allow disposable write/execute fixture actions")
+    parser.add_argument("--debug", action="store_true", help="retain sanitized router diagnostics during live runs")
     parser.add_argument(
         "--breaker-threshold-count",
         type=int,

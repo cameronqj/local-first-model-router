@@ -64,6 +64,9 @@ class RouteUsage(BaseModel):
     ttft_ms: Optional[float] = Field(default=None, ge=0)
     completion_status: Literal["completed", "provider_error"] = "completed"
     error_type: Optional[str] = None
+    error_status_code: Optional[int] = Field(default=None, ge=100, le=599)
+    error_operation: Optional[str] = None
+    request_shape: Optional[dict[str, Any]] = None
     streamed: bool = False
 
 
