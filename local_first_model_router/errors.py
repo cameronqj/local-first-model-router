@@ -46,6 +46,12 @@ class ClassificationError(RouterError):
     reason_code = "classifier_failure"
 
 
+class SensitivityDetectorError(RouterError):
+    """The configured optional sensitivity detector is unavailable."""
+
+    reason_code = "sensitivity_detector_unavailable"
+
+
 class ProviderError(RouterError):
     """An upstream backend failed after routing was complete."""
 
@@ -58,8 +64,10 @@ class ProviderError(RouterError):
         backend: str = "unknown",
         status_code: Optional[int] = None,
         operation: Optional[str] = None,
+        response_detail: Optional[str] = None,
     ) -> None:
         super().__init__(message)
         self.backend = backend
         self.status_code = status_code
         self.operation = operation
+        self.response_detail = response_detail

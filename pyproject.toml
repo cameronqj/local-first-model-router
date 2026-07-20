@@ -32,6 +32,9 @@ dev = [
   "pytest>=8.3,<9",
   "ruff>=0.8,<1",
 ]
+presidio = [
+  "presidio-analyzer>=2.2.360,<3",
+]
 
 [project.scripts]
 local-first-model-router = "local_first_model_router.cli:main"

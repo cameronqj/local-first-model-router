@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 import time
 from collections.abc import Iterator
 from dataclasses import dataclass, field
@@ -15,6 +16,41 @@ from .errors import ProviderError
 
 BackendTier = Literal["local", "cheap_remote", "premium_remote"]
 _LOGGER = logging.getLogger("local_first_model_router.backends")
+_ERROR_DETAIL_LIMIT = 500
+
+
+def _provider_error_detail(response: httpx.Response) -> Optional[str]:
+    """Extract a bounded provider complaint without retaining the response body."""
+
+    detail: Any = None
+    if not response.is_stream_consumed:
+        try:
+            response.read()
+        except httpx.HTTPError:
+            return None
+    try:
+        body = response.json()
+    except (ValueError, TypeError):
+        body = None
+    if isinstance(body, dict):
+        error = body.get("error")
+        if isinstance(error, dict):
+            fields = []
+            for key in ("type", "code", "param", "message"):
+                value = error.get(key)
+                if isinstance(value, (str, int, float)):
+                    fields.append(f"{key}={value}")
+            detail = "; ".join(fields) or None
+        elif isinstance(error, (str, int, float)):
+            detail = str(error)
+        elif isinstance(body.get("message"), str):
+            detail = body["message"]
+    if detail is None:
+        detail = response.text[:_ERROR_DETAIL_LIMIT]
+    detail = re.sub(r"(?i)bearer\s+[A-Za-z0-9._~+/=-]+", "Bearer [redacted]", str(detail))
+    detail = re.sub(r"(?i)(api[_-]?key|token|secret)\s*[:=]\s*[^;\s]+", r"\1=[redacted]", detail)
+    detail = " ".join(detail.split())[:_ERROR_DETAIL_LIMIT]
+    return detail or None
 
 
 @dataclass
@@ -28,6 +64,7 @@ class Backend:
     client: Optional[httpx.Client] = None
     api_key: Optional[str] = None
     on_demand_model_id: Optional[str] = None
+    supports_stream_usage: bool = True
     cold_start_retry_attempts: int = 2
     cold_start_retry_delay_seconds: float = 0.25
 
@@ -122,11 +159,13 @@ class Backend:
                     continue
                 break
             if response.status_code >= 400:
+                detail = _provider_error_detail(response)
                 raise ProviderError(
                     f"backend returned HTTP {response.status_code}",
                     backend=self.name,
                     status_code=response.status_code,
                     operation=endpoint,
+                    response_detail=detail,
                 )
             body = response.json()
             if not isinstance(body, dict):
@@ -207,6 +246,7 @@ class Backend:
                 break
             if response.status_code >= 400:
                 status_code = response.status_code
+                detail = _provider_error_detail(response)
                 response.close()
                 response = None
                 raise ProviderError(
@@ -214,6 +254,7 @@ class Backend:
                     backend=self.name,
                     status_code=status_code,
                     operation=endpoint,
+                    response_detail=detail,
                 )
 
             def body() -> Iterator[bytes]:
@@ -278,6 +319,7 @@ class LlamaCppBackend(Backend):
         client: Optional[httpx.Client] = None,
         api_key: Optional[str] = None,
         on_demand_model_id: Optional[str] = None,
+        supports_stream_usage: bool = True,
         cold_start_retry_attempts: int = 2,
         cold_start_retry_delay_seconds: float = 0.25,
     ) -> None:
@@ -289,6 +331,7 @@ class LlamaCppBackend(Backend):
             client=client,
             api_key=api_key,
             on_demand_model_id=on_demand_model_id,
+            supports_stream_usage=supports_stream_usage,
             cold_start_retry_attempts=cold_start_retry_attempts,
             cold_start_retry_delay_seconds=cold_start_retry_delay_seconds,
         )
@@ -307,6 +350,7 @@ class OpenAICompatibleBackend(Backend):
         enabled: bool = False,
         client: Optional[httpx.Client] = None,
         api_key: Optional[str] = None,
+        supports_stream_usage: bool = True,
     ) -> None:
         super().__init__(
             name=name,
@@ -316,6 +360,7 @@ class OpenAICompatibleBackend(Backend):
             enabled=enabled,
             client=client,
             api_key=api_key,
+            supports_stream_usage=supports_stream_usage,
         )
 
 

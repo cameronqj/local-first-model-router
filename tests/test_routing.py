@@ -1,3 +1,5 @@
+import pytest
+
 from local_first_model_router.audit import AuditRecorder, RouteUsage
 from local_first_model_router.classifier import FakeClassifier, RiskDecision, RoutingDecision
 from local_first_model_router.embedding import EmbeddingDecision
@@ -166,6 +168,62 @@ def test_aggressive_local_does_not_grant_write_tool_authority(local_backend, rem
             tool_authority="write",
     )
     assert plan.selected_tier == "premium_remote"
+
+
+def test_aggressive_local_authorizes_execute_tool_authority(local_backend, remote_backend):
+    policy = RouterPolicy(
+        allow_remote=True,
+        profile="aggressive_local",
+        max_local_tool_authority="execute",
+        fallback_tiers={"local": ("premium_remote",), "cheap_remote": ("premium_remote",), "premium_remote": ()},
+    )
+    router = Router(backends=[local_backend, remote_backend], classifier=FakeClassifier(decision()), policy=policy)
+    plan = router.route(
+        [{"role": "user", "content": "Call a function to write the file."}],
+        required_capabilities=["tool_call"],
+        tool_authority="execute",
+    )
+    assert plan.selected_tier == "local"
+    assert plan.reason_code == "aggressive_local_authorized_tool"
+
+
+@pytest.mark.parametrize(
+    ("profile", "expected_tier"),
+    [("conservative", "cheap_remote"), ("aggressive_local", "local"), ("forced_premium", "premium_remote")],
+)
+def test_tool_loop_affinity_pins_continuation_to_originating_tier(
+    profile, expected_tier, local_backend, remote_backend, remote_model
+):
+    cheap_backend, premium_backend = _two_remote_backends(remote_backend, remote_model)
+    policy = RouterPolicy(
+        allow_remote=True,
+        profile=profile,
+        max_local_tool_authority="execute",
+        fallback_tiers={"local": ("cheap_remote",), "cheap_remote": ("premium_remote",), "premium_remote": ()},
+    )
+    router = Router(
+        backends=[local_backend, cheap_backend, premium_backend],
+        classifier=FakeClassifier(decision()),
+        policy=policy,
+    )
+    first = router.route(
+        [{"role": "user", "content": "Call a function to inspect the repository."}],
+        required_capabilities=["tool_call"],
+        tool_authority="execute",
+    )
+    assert first.selected_tier == expected_tier
+    continuation = router.route(
+        [
+            {"role": "user", "content": "Call a function to inspect the repository."},
+            {"role": "assistant", "tool_calls": [{"id": "call-1"}]},
+            {"role": "tool", "tool_call_id": "call-1", "content": "Plan the migration next."},
+        ],
+        required_capabilities=["tool_call"],
+        tool_authority="execute",
+        affinity_tier=first.selected_tier,
+    )
+    assert continuation.selected_tier == expected_tier
+    assert continuation.reason_code == "tool_loop_affinity"
 
 
 def test_forced_premium_control_selects_premium_for_public_routine(local_backend, remote_backend):

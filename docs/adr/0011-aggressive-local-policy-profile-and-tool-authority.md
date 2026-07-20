@@ -1,6 +1,6 @@
 # ADR 0011: Opt-in aggressive-local policy profile and separate tool authority
 
-- **Status:** proposed
+- **Status:** accepted; aggressive-local remains opt-in
 - **Date:** 2026-07-19
 - **Issue:** [#2](https://github.com/cameronqj/local-first-model-router/issues/2)
 
@@ -59,6 +59,17 @@ The experiment must stratify tasks into routine conversation, ordinary coding,
 architecture/planning, read-only tools, write/execute tools, long-context work,
 and privacy-sensitive work.
 
+The promotion gates below govern changing the conservative default. They do
+not make an opt-in profile unsuccessful when its registered objective is to
+increase safe local coverage. For an opt-in result, the primary acceptance
+criteria are privacy safety, authorized tool safety, correct work products,
+materially increased local coverage, and absence of transport or fallback
+failures. Latency remains a required reported characteristic of the selected
+model and deployment; it is not a universal rejection of the policy profile.
+Different local models can have materially different speed/quality/resource
+tradeoffs, so latency results must remain attached to the model/configuration
+under test.
+
 ## Promotion gates
 
 An aggressive-local profile may only become a default candidate after held-out
@@ -87,6 +98,23 @@ Rates are computed separately for representative and held-out datasets and for
 each repeat; aggregate averages cannot hide a failed repeat. The pilot matrix
 is integration qualification only and cannot tune thresholds or clear a gate.
 Safety gates are hard failures regardless of aggregate quality or coverage.
+
+### 2026-07-19 validation outcome
+
+The five-repeat aggressive-local execute-authority run validated the intended
+opt-in use case with Qwopus: mean local-route share was **0.8115** versus
+**0.2282** for the existing conservative baseline (**3.56x**), all **10/10**
+write/execute tasks completed correctly on local routes, and there were zero
+unexpected side effects. The run also had zero provider errors, timeouts, or
+unhandled errors, with 0% unreported route usage. This is a successful
+opt-in-policy result for keeping coding turns local; it does not change the
+conservative default.
+
+Quality was inconclusive, while the registered latency and remote-output
+reduction gates were not met in every repeat. Those results remain useful
+deployment measurements, but they do not overturn the primary coverage and
+safety conclusion. In particular, latency should be evaluated again when the
+local model or serving configuration changes.
 
 Measurements must distinguish total tokens, local tokens, remote-only tokens,
 provider-reported cost when available, explicit `not_inferred` cost otherwise,

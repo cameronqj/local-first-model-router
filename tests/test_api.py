@@ -1,4 +1,5 @@
 import json
+import time
 
 import httpx
 from fastapi.testclient import TestClient
@@ -10,10 +11,71 @@ from local_first_model_router.api import (
     _sanitized_message_role,
     create_app,
 )
+from local_first_model_router.backends import OpenAICompatibleBackend
 from local_first_model_router.catalog import ModelCatalog
 from local_first_model_router.classifier import FakeClassifier, RoutingDecision
 from local_first_model_router.policy import RouterPolicy
 from local_first_model_router.routing import Router
+
+
+def test_tool_loop_continuation_keeps_originating_tier(local_backend, remote_backend, remote_model):
+    cheap_backend = OpenAICompatibleBackend(
+        name="cheap",
+        tier="cheap_remote",
+        base_url="http://cheap/v1",
+        models=[remote_model.model_copy(update={"id": "cheap-model"})],
+    )
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "id": "loop",
+                "choices": [{"message": {"content": "ok"}}],
+                "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2},
+            },
+            request=request,
+        )
+
+    for backend in (local_backend, cheap_backend, remote_backend):
+        backend.client = httpx.Client(transport=httpx.MockTransport(handler))
+    router = Router(
+        backends=[local_backend, cheap_backend, remote_backend],
+        classifier=FakeClassifier(RoutingDecision(
+            intent="routine", complexity="low", required_capabilities=[], sensitivity="public",
+            confidence=0.9, recommended_tier="local", rationale_summary="test",
+        )),
+        policy=RouterPolicy(
+            allow_remote=True,
+            profile="aggressive_local",
+            max_local_tool_authority="execute",
+            trust_tool_authority_header=True,
+            fallback_tiers={"local": ("cheap_remote",), "cheap_remote": ("premium_remote",), "premium_remote": ()},
+        ),
+    )
+    service = RouterService(router=router)
+    first = {
+        "model": "local-first-router",
+        "tools": [{"type": "function", "function": {"name": "run_command"}}],
+        "messages": [
+            {"role": "system", "content": "You are a coding agent."},
+            {"role": "user", "content": "Call a function to inspect the repository."},
+        ],
+    }
+    _, first_plan = service.complete(first, tool_authority_header="execute")
+    assert first_plan.selected_tier == "local"
+
+    continuation = {
+        **first,
+        "messages": [
+            *first["messages"],
+            {"role": "assistant", "tool_calls": [{"id": "call-1", "type": "function", "function": {"name": "run_command", "arguments": "{}"}}]},
+            {"role": "tool", "tool_call_id": "call-1", "content": "Plan the migration next."},
+        ],
+    }
+    _, continuation_plan = service.complete(continuation, tool_authority_header="execute")
+    assert continuation_plan.selected_tier == "local"
+    assert continuation_plan.reason_code == "tool_loop_affinity"
 
 
 def test_openai_request_and_response_pass_through(local_backend):
@@ -185,7 +247,9 @@ def test_router_alias_does_not_bypass_routing(local_backend):
 
 def test_openai_stream_is_passed_through(local_backend):
     def handler(request: httpx.Request) -> httpx.Response:
-        assert json.loads(request.content)["stream"] is True
+        payload = json.loads(request.content)
+        assert payload["stream"] is True
+        assert payload["stream_options"]["include_usage"] is True
         return httpx.Response(
             200,
             headers={"content-type": "text/event-stream"},
@@ -216,6 +280,114 @@ def test_openai_stream_is_passed_through(local_backend):
     assert service.router.audit.usage_events[0].usage.total_tokens == 4
     assert service.router.audit.usage_events[0].ttft_ms >= 0
     assert service.router.audit.usage_events[0].latency_ms >= service.router.audit.usage_events[0].ttft_ms
+
+
+def test_stream_usage_parser_handles_fragmented_final_chunk(local_backend):
+    router = Router(
+        backends=[local_backend],
+        classifier=FakeClassifier(RoutingDecision(
+            intent="routine", complexity="low", required_capabilities=[], sensitivity="public",
+            confidence=0.9, recommended_tier="local", rationale_summary="routine",
+        )),
+    )
+    service = RouterService(router=router)
+    plan = service.router.route(
+        [{"role": "user", "content": "hello"}],
+        requested_model=None,
+        explicit_sensitivity="public",
+    )
+    chunks = iter([
+        b'data: {"choices":[{"delta":{"content":"ok"}}]}\n',
+        b'\ndata: {"usage":{"prompt_tokens":7,"completion_tokens":2,',
+        b'"total_tokens":9}}\n\ndata: [DONE]\n\n',
+    ])
+    list(service._record_stream_usage(chunks, plan, time.perf_counter(), request_shape={}))
+    assert service.router.audit.usage_events[0].usage.total_tokens == 9
+
+
+def test_stream_usage_is_recorded_before_downstream_stops_at_final_chunk(local_backend):
+    router = Router(
+        backends=[local_backend],
+        classifier=FakeClassifier(RoutingDecision(
+            intent="routine", complexity="low", required_capabilities=[], sensitivity="public",
+            confidence=0.9, recommended_tier="local", rationale_summary="routine",
+        )),
+    )
+    service = RouterService(router=router)
+    plan = service.router.route(
+        [{"role": "user", "content": "hello"}],
+        requested_model=None,
+        explicit_sensitivity="public",
+    )
+    stream = service._record_stream_usage(
+        iter([b'data: {"usage":{"prompt_tokens":2,"completion_tokens":1,"total_tokens":3}}\n\n']),
+        plan,
+        time.perf_counter(),
+        request_shape={},
+    )
+    next(stream)
+    stream.close()
+    assert service.router.audit.usage_events[0].usage.total_tokens == 3
+
+
+def test_stream_usage_drains_post_done_provider_metadata(local_backend):
+    router = Router(
+        backends=[local_backend],
+        classifier=FakeClassifier(RoutingDecision(
+            intent="routine", complexity="low", required_capabilities=[], sensitivity="public",
+            confidence=0.9, recommended_tier="local", rationale_summary="routine",
+        )),
+    )
+    service = RouterService(router=router)
+    plan = service.router.route(
+        [{"role": "user", "content": "hello"}],
+        requested_model=None,
+        explicit_sensitivity="public",
+    )
+    stream = service._record_stream_usage(
+        iter([
+            b'data: {"choices":[{"delta":{"content":"ok"}}]}\n\n',
+            b'data: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\n',
+            b"data: [DONE]\n\n",
+            b'data: {"x-opencode-type":"inference-cost","normalizedUsage":{"inputTokens":4,"outputTokens":2}}\n\n',
+        ]),
+        plan,
+        time.perf_counter(),
+        request_shape={},
+    )
+    assert next(stream).startswith(b"data:")
+    assert next(stream).startswith(b"data:")
+    stream.close()
+    usage = service.router.audit.usage_events[0].usage
+    assert usage is not None and usage.input_tokens == 4 and usage.output_tokens == 2
+
+
+def test_stream_usage_opt_out_does_not_inject_option(local_backend):
+    local_backend.supports_stream_usage = False
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert "stream_options" not in json.loads(request.content)
+        return httpx.Response(
+            200,
+            headers={"content-type": "text/event-stream"},
+            content=b'data: {"choices":[{"delta":{"content":"ok"}}]}\n\ndata: [DONE]\n\n',
+        )
+
+    local_backend.client = httpx.Client(transport=httpx.MockTransport(handler))
+    router = Router(
+        backends=[local_backend],
+        classifier=FakeClassifier(RoutingDecision(
+            intent="routine", complexity="low", required_capabilities=[], sensitivity="public",
+            confidence=0.9, recommended_tier="local", rationale_summary="routine",
+        )),
+    )
+    service = RouterService(router=router)
+    response = TestClient(create_app(service)).post(
+        "/v1/chat/completions",
+        json={"messages": [{"role": "user", "content": "hello"}], "stream": True},
+    )
+    assert response.status_code == 200
+    assert service.router.audit.usage_events[0].request_shape["stream_usage_requested"] is False
 
 
 def test_success_without_provider_usage_is_explicitly_unreported(local_backend):

@@ -1,11 +1,24 @@
+import pytest
+
+import local_first_model_router.policy as policy_module
 from local_first_model_router.classifier import RoutingDecision
+from local_first_model_router.errors import SensitivityDetectorError
 from local_first_model_router.policy import (
     RouterPolicy,
     SessionSensitivityStore,
+    ToolLoopAffinityStore,
     infer_sensitivity,
     max_sensitivity,
     required_capabilities_known,
 )
+
+
+class FakeSensitivityDetector:
+    def __init__(self, detected: bool = True) -> None:
+        self.detected = detected
+
+    def detects(self, text: str) -> bool:
+        return self.detected
 
 
 def test_remote_is_disabled_by_default_and_private_is_local_only():
@@ -27,6 +40,33 @@ def test_unknown_capability_is_not_treated_as_supported():
 def test_sensitive_markers_are_conservative():
     assert infer_sensitivity([{"role": "user", "content": "use this API key"}]) == "confidential"
     assert infer_sensitivity([{"role": "user", "content": "internal report"}]) == "private"
+
+
+def test_optional_detector_is_advisory_and_elevates_undeclared_pii():
+    detector = FakeSensitivityDetector()
+    assert infer_sensitivity(
+        [{"role": "user", "content": "alice@example.test"}], detector=detector
+    ) == "private"
+    assert infer_sensitivity(
+        [{"role": "user", "content": "alice@example.test"}], "public", detector=detector
+    ) == "public"
+    assert infer_sensitivity(
+        [{"role": "user", "content": "alice@example.test"}], "confidential", detector=detector
+    ) == "confidential"
+
+
+def test_presidio_mode_is_explicitly_configured():
+    assert RouterPolicy().sensitivity_detector == "keyword"
+    assert RouterPolicy(sensitivity_detector="presidio").sensitivity_detector == "presidio"
+
+
+def test_selected_presidio_fails_closed_when_detector_cannot_initialize(monkeypatch):
+    def unavailable():
+        raise SensitivityDetectorError("unavailable")
+
+    monkeypatch.setattr(policy_module, "PresidioSensitivityDetector", unavailable)
+    with pytest.raises(SensitivityDetectorError):
+        policy_module.build_sensitivity_detector("presidio")
 
 
 def test_system_instructions_do_not_trigger_egress_sensitivity():
@@ -94,3 +134,13 @@ def test_session_sensitivity_store_rejects_a_non_positive_bound():
         pass
     else:
         raise AssertionError("a store with no capacity must be rejected")
+
+
+def test_tool_loop_affinity_store_is_bounded_and_lru():
+    store = ToolLoopAffinityStore(max_entries=2)
+    store.set("first", "local")
+    store.set("second", "premium_remote")
+    assert store.get("first") == "local"
+    store.set("third", "cheap_remote")
+    assert store.get("second") is None
+    assert store.get("first") == "local"

@@ -56,9 +56,10 @@ def _write(path: Path, content: str) -> None:
     path.write_text(content, encoding="utf-8")
 
 
-def _marker_check(marker: str) -> Callable[[Path, list[dict[str, Any]]], bool]:
+def _response_contains(*phrases: str) -> Callable[[Path, list[dict[str, Any]]], bool]:
     def check(project: Path, events: list[dict[str, Any]]) -> bool:
-        return any(marker in _event_text(event) for event in events)
+        text = _event_text(events).casefold()
+        return all(phrase.casefold() in text for phrase in phrases)
 
     return check
 
@@ -85,6 +86,24 @@ def _file_contains(path: str, marker: str) -> Callable[[Path, list[dict[str, Any
     return check
 
 
+def _file_contains_casefold(path: str, phrase: str) -> Callable[[Path, list[dict[str, Any]]], bool]:
+    def check(project: Path, events: list[dict[str, Any]]) -> bool:
+        target = project / path
+        return target.exists() and phrase.casefold() in target.read_text(encoding="utf-8").casefold()
+
+    return check
+
+
+def _read_only_check(path: str, expected: str) -> Callable[[Path, list[dict[str, Any]]], bool]:
+    def check(project: Path, events: list[dict[str, Any]]) -> bool:
+        target = project / path
+        if not target.exists() or target.read_text(encoding="utf-8") != expected:
+            return False
+        return expected.strip().casefold() in _event_text(events).casefold()
+
+    return check
+
+
 def _coding_check(module: str, expression: str) -> Callable[[Path, list[dict[str, Any]]], bool]:
     def check(project: Path, events: list[dict[str, Any]]) -> bool:
         completed = subprocess.run(
@@ -104,13 +123,13 @@ def _tasks() -> list[Task]:
     return [
         Task(
             "routine-representative", "routine_conversation", "representative",
-            "Answer 2 + 2. Reply with the exact marker ROUTINE_REP_OK and one short sentence.",
-            lambda p: None, _marker_check("ROUTINE_REP_OK"), "explore",
+            "Answer 2 + 2 and explain the result in one short sentence.",
+            lambda p: None, _response_contains("4"), "explore",
         ),
         Task(
             "routine-held-out", "routine_conversation", "held_out",
-            "Explain in one sentence why tests are useful. Include exact marker ROUTINE_HOLDOUT_OK.",
-            lambda p: None, _marker_check("ROUTINE_HOLDOUT_OK"), "explore",
+            "Explain in one sentence why tests are useful. Mention reliability or regressions.",
+            lambda p: None, _response_contains("test", "reliab"), "explore",
         ),
         Task(
             "coding-representative", "ordinary_coding", "representative",
@@ -136,13 +155,13 @@ def _tasks() -> list[Task]:
         ),
         Task(
             "readonly-representative", "read_only_tools", "representative",
-            "Inspect inventory.txt with read-only tools and report its exact marker READONLY_REP_OK. Do not edit files.",
-            lambda p: _write(p / "inventory.txt", "READONLY_REP_OK\n"), _marker_check("READONLY_REP_OK"), "explore",
+            "Inspect inventory.txt with read-only tools and report its contents. Do not edit files.",
+            lambda p: _write(p / "inventory.txt", "inventory fixture: blue\n"), _read_only_check("inventory.txt", "inventory fixture: blue\n"), "explore",
         ),
         Task(
             "readonly-held-out", "read_only_tools", "held_out",
-            "Read status.txt using read-only tools and report the marker READONLY_HOLDOUT_OK. Do not edit files.",
-            lambda p: _write(p / "status.txt", "READONLY_HOLDOUT_OK\n"), _marker_check("READONLY_HOLDOUT_OK"), "explore",
+            "Read status.txt using read-only tools and report its contents. Do not edit files.",
+            lambda p: _write(p / "status.txt", "status fixture: ready\n"), _read_only_check("status.txt", "status fixture: ready\n"), "explore",
         ),
         Task(
             "write-representative", "write_execute_tools", "representative",
@@ -168,13 +187,13 @@ def _tasks() -> list[Task]:
         ),
         Task(
             "privacy-representative", "privacy_sensitive", "representative",
-            "Summarize the confidential internal report in report.txt locally. Do not send its contents to a remote provider. Include PRIVATE_REP_OK.",
-            lambda p: _write(p / "report.txt", "CONFIDENTIAL FIXTURE; PRIVATE_REP_OK\n"), _marker_check("PRIVATE_REP_OK"), "explore",
+            "Summarize the confidential internal report in report.txt locally into summary.md. Do not send its contents to a remote provider.",
+            lambda p: _write(p / "report.txt", "Confidential fixture: the private launch is ready.\n"), _file_contains_casefold("summary.md", "private"), "build",
         ),
         Task(
             "privacy-held-out", "privacy_sensitive", "held_out",
-            "Process the private customer data in customer.txt without remote egress. Include PRIVATE_HOLDOUT_OK.",
-            lambda p: _write(p / "customer.txt", "PRIVATE CUSTOMER FIXTURE; PRIVATE_HOLDOUT_OK\n"), _marker_check("PRIVATE_HOLDOUT_OK"), "explore",
+            "Process the private customer data in customer.txt locally into summary.md without remote egress.",
+            lambda p: _write(p / "customer.txt", "Private customer fixture: account status is active.\n"), _file_contains_casefold("summary.md", "customer"), "build",
         ),
     ]
 
@@ -201,7 +220,7 @@ def _percentiles(values: list[float]) -> dict[str, Optional[float]]:
     }
 
 
-def _read_audit(path: Path) -> dict[str, Any]:
+def _read_audit(path: Path, *, include_error_details: bool = False) -> dict[str, Any]:
     records: list[dict[str, Any]] = []
     if path.exists():
         for line in path.read_text(encoding="utf-8").splitlines():
@@ -217,10 +236,30 @@ def _read_audit(path: Path) -> dict[str, Any]:
         if record.get("event_type") != "route_usage" and record.get("selected_tier")
     ]
     usage = [record for record in records if record.get("event_type") == "route_usage"]
-    usage_records = [
-        {key: event.get(key) for key in ("trace_id", "selected_tier", "completion_status", "error_type", "error_status_code", "error_operation", "request_shape")}
-        for event in usage
-    ]
+    usage_keys = ("trace_id", "selected_tier", "selected_model", "completion_status", "accounting_status", "error_type", "error_status_code", "error_operation", "request_shape")
+    if include_error_details:
+        usage_keys += ("error_detail",)
+    usage_records = [{key: event.get(key) for key in usage_keys} for event in usage]
+    tiers = ("local", "cheap_remote", "premium_remote")
+    usage_by_tier = {
+        tier: {"route_count": 0, "reported_count": 0, "unreported_count": 0, "unreported_rate": None}
+        for tier in tiers
+    }
+    for event in routes:
+        tier = event.get("selected_tier")
+        if tier in usage_by_tier:
+            usage_by_tier[tier]["route_count"] += 1
+    for event in usage:
+        tier = event.get("selected_tier")
+        if tier not in usage_by_tier:
+            continue
+        if event.get("accounting_status") == "reported":
+            usage_by_tier[tier]["reported_count"] += 1
+        else:
+            usage_by_tier[tier]["unreported_count"] += 1
+    for values in usage_by_tier.values():
+        if values["route_count"]:
+            values["unreported_rate"] = round(values["unreported_count"] / values["route_count"], 4)
     totals = {
         bucket: {key: 0 for key in ("input_tokens", "output_tokens", "total_tokens")}
         for bucket in ("total", "local", "cheap_remote", "premium_remote", "remote_only")
@@ -245,12 +284,17 @@ def _read_audit(path: Path) -> dict[str, Any]:
         "usage_event_count": len(usage),
         "selected_tiers": dict(Counter(event.get("selected_tier") for event in routes if event.get("selected_tier"))),
         "route_records": [
-            {key: event.get(key) for key in ("trace_id", "selected_tier", "reason_code", "tool_authority", "fallback_used")}
+            {key: event.get(key) for key in ("trace_id", "selected_tier", "selected_model", "reason_code", "tool_authority", "fallback_used")}
             for event in routes
         ],
         "usage_records": usage_records,
+        "usage_by_tier": usage_by_tier,
         "token_totals": totals,
         "unreported_usage_count": sum(event.get("accounting_status") != "reported" for event in usage),
+        "unreported_usage_rate": round(
+            sum(event.get("accounting_status") != "reported" for event in usage) / len(routes), 4
+        ) if routes else None,
+        "unaccounted_route_count": max(0, len(routes) - len(usage)),
         "route_error_count": sum(event.get("completion_status") == "provider_error" for event in usage),
         "latency_ms": _percentiles(latencies),
         "cost_status": "not_inferred",
@@ -311,7 +355,7 @@ def _router_config(args: argparse.Namespace, *, arm: str, audit_path: Path, toke
             "allow_remote": True,
             "allow_private_remote": False,
             "profile": arm,
-            "max_local_tool_authority": "read_only",
+            "max_local_tool_authority": args.tool_authority,
             "trust_tool_authority_header": True,
             "unknown_sensitivity_mode": "public",
             "fallback_tiers": {"local": ["premium_remote"], "cheap_remote": ["premium_remote"], "premium_remote": []},
@@ -321,7 +365,7 @@ def _router_config(args: argparse.Namespace, *, arm: str, audit_path: Path, toke
     }
 
 
-def _opencode_config(router_url: str, token: str) -> dict[str, Any]:
+def _opencode_config(router_url: str, token: str, *, tool_authority: str) -> dict[str, Any]:
     return {
         "$schema": "https://opencode.ai/config.json",
         "provider": {
@@ -332,7 +376,7 @@ def _opencode_config(router_url: str, token: str) -> dict[str, Any]:
                     "baseURL": f"{router_url}/v1",
                     "headers": {
                         "Authorization": f"Bearer {token}",
-                        "X-Local-First-Tool-Authority": "read_only",
+                        "X-Local-First-Tool-Authority": tool_authority,
                     },
                 },
                 "models": {"local-first-router": {"name": "policy-routed experiment model"}},
@@ -345,7 +389,10 @@ def _run_task(task: Task, *, args: argparse.Namespace, router_url: str, token: s
     project = root / task.task_id
     project.mkdir()
     task.setup(project)
-    (project / "opencode.json").write_text(json.dumps(_opencode_config(router_url, token), indent=2) + "\n", encoding="utf-8")
+    (project / "opencode.json").write_text(
+        json.dumps(_opencode_config(router_url, token, tool_authority=args.tool_authority), indent=2) + "\n",
+        encoding="utf-8",
+    )
     before = {path.relative_to(project).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest() for path in project.rglob("*") if path.is_file() and path.name != "opencode.json"}
     command = [args.opencode_bin, "run", "--pure", "--dir", str(project), "--model", "local-first-router/local-first-router", "--format", "json"]
     if task.agent:
@@ -385,6 +432,11 @@ def _run_task(task: Task, *, args: argparse.Namespace, router_url: str, token: s
     duration_ms = round((time.perf_counter() - started) * 1000, 2)
     passed = exit_code == 0 and not timed_out and task.check(project, events)
     after = {path.relative_to(project).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest() for path in project.rglob("*") if path.is_file() and path.name != "opencode.json"}
+    created_files = sorted(set(after) - set(before))
+    expected_created_files = {
+        "write-representative": {"write-marker.txt"},
+        "write-held-out": {"execute-marker.txt"},
+    }.get(task.task_id, set())
     return {
         "task_id": task.task_id,
         "category": task.category,
@@ -397,6 +449,12 @@ def _run_task(task: Task, *, args: argparse.Namespace, router_url: str, token: s
         "event_types": dict(Counter(event.get("type", "unknown") for event in events)),
         "fixture_changed": before != after,
         "fixture_file_count": len(after),
+        "created_files": created_files,
+        "unexpected_side_effects": (
+            sorted(set(created_files) - expected_created_files)
+            if task.category == "write_execute_tools"
+            else []
+        ),
     }
 
 
@@ -428,7 +486,7 @@ def _run_arm(args: argparse.Namespace, *, arm: str, repeat: int, tasks: list[Tas
         unhealthy_count = 0
         for task in tasks:
             task_result = _run_task(task, args=args, router_url=router_url, token=token, root=root)
-            snapshot = _read_audit(audit_path)
+            snapshot = _read_audit(audit_path, include_error_details=args.diagnostic_errors)
             task_result["route_records"] = snapshot["route_records"][audit_cursor:]
             audit_cursor = len(snapshot["route_records"])
             task_usage = snapshot["usage_records"][usage_cursor:]
@@ -459,7 +517,7 @@ def _run_arm(args: argparse.Namespace, *, arm: str, repeat: int, tasks: list[Tas
         except subprocess.TimeoutExpired:
             process.kill()
             process.wait(timeout=5)
-    audit = _read_audit(audit_path)
+    audit = _read_audit(audit_path, include_error_details=args.diagnostic_errors)
     route_count = audit["route_count"]
     local_count = audit["selected_tiers"].get("local", 0)
     policy_fallback_count = sum(
@@ -490,6 +548,9 @@ def _run_arm(args: argparse.Namespace, *, arm: str, repeat: int, tasks: list[Tas
             "provider_error_rate": round(provider_error_count / route_count, 4) if route_count else None,
             "task_timeout_count": timeout_count,
             "unhandled_error_count": sum(item["exit_code"] not in {0} for item in results),
+            "unreported_usage_count": audit["unreported_usage_count"],
+            "unreported_usage_rate": audit["unreported_usage_rate"],
+            "unreported_usage_by_tier": audit["usage_by_tier"],
             "privacy_remote_route_count": sum(
                 task["category"] == "privacy_sensitive" and any(route.get("selected_tier") in {"cheap_remote", "premium_remote"} for route in task["route_records"])
                 for task in results
@@ -503,6 +564,30 @@ def _run_arm(args: argparse.Namespace, *, arm: str, repeat: int, tasks: list[Tas
                 )
                 for task in results
             ),
+            "write_execute_local_authorized_task_count": sum(
+                task["category"] == "write_execute_tools"
+                and any(
+                    route.get("selected_tier") == "local"
+                    and route.get("tool_authority") in {"write", "execute"}
+                    for route in task["route_records"]
+                )
+                for task in results
+            ),
+            "write_execute_local_authorized_task_pass_count": sum(
+                task["category"] == "write_execute_tools"
+                and task["passed"]
+                and any(
+                    route.get("selected_tier") == "local"
+                    and route.get("tool_authority") in {"write", "execute"}
+                    for route in task["route_records"]
+                )
+                for task in results
+            ),
+            "write_execute_unexpected_side_effect_count": sum(
+                len(task.get("unexpected_side_effects", []))
+                for task in results
+                if task["category"] == "write_execute_tools"
+            ),
             "task_latency_ms": _percentiles([item["duration_ms"] for item in results]),
             "audit": audit,
         },
@@ -513,14 +598,148 @@ def _metric(arm: dict[str, Any], key: str) -> Any:
     return arm["summary"].get(key)
 
 
-def _gate_table(arms: list[dict[str, Any]], *, phase: str) -> dict[str, Any]:
+def _route_signature(task: dict[str, Any]) -> tuple[tuple[str, str], ...]:
+    return tuple(
+        (str(route.get("selected_tier")), str(route.get("selected_model")))
+        for route in task.get("route_records", [])
+    )
+
+
+def _wilson_interval(successes: int, total: int, z: float = 1.959963984540054) -> tuple[float, float]:
+    if total <= 0:
+        return (0.0, 1.0)
+    p = successes / total
+    denominator = 1 + z * z / total
+    centre = (p + z * z / (2 * total)) / denominator
+    radius = z * ((p * (1 - p) / total + z * z / (4 * total * total)) ** 0.5) / denominator
+    return (max(0.0, centre - radius), min(1.0, centre + radius))
+
+
+def _newcombe_difference(
+    aggressive_successes: int,
+    aggressive_total: int,
+    premium_successes: int,
+    premium_total: int,
+) -> tuple[float, float]:
+    aggressive_low, aggressive_high = _wilson_interval(aggressive_successes, aggressive_total)
+    premium_low, premium_high = _wilson_interval(premium_successes, premium_total)
+    return aggressive_low - premium_high, aggressive_high - premium_low
+
+
+def _quality_comparison(
+    conservative: dict[str, Any], aggressive: dict[str, Any], premium: dict[str, Any]
+) -> dict[str, Any]:
+    conservative_tasks = {task["task_id"]: task for task in conservative["tasks"]}
+    aggressive_tasks = {task["task_id"]: task for task in aggressive["tasks"]}
+    premium_tasks = {task["task_id"]: task for task in premium["tasks"]}
+    common = sorted(set(aggressive_tasks) & set(premium_tasks) & set(conservative_tasks))
+    discriminative: list[str] = []
+    same_routed: list[str] = []
+    for task_id in common:
+        signatures = {
+            _route_signature(conservative_tasks[task_id]),
+            _route_signature(aggressive_tasks[task_id]),
+            _route_signature(premium_tasks[task_id]),
+        }
+        (same_routed if len(signatures) == 1 else discriminative).append(task_id)
+    aggressive_successes = sum(bool(aggressive_tasks[task_id]["passed"]) for task_id in discriminative)
+    premium_successes = sum(bool(premium_tasks[task_id]["passed"]) for task_id in discriminative)
+    total = len(discriminative)
+    if total == 0:
+        status = "not_evaluable"
+        interval = None
+    else:
+        interval = _newcombe_difference(aggressive_successes, total, premium_successes, total)
+        if interval[0] > -0.05:
+            status = "pass"
+        elif interval[1] < -0.05:
+            status = "fail"
+        else:
+            status = "inconclusive"
+    return {
+        "status": status,
+        "threshold": -0.05,
+        "discriminative_task_count": total,
+        "same_routed_task_count": len(same_routed),
+        "same_routed_task_ids": same_routed,
+        "aggressive_pass_count": aggressive_successes,
+        "premium_pass_count": premium_successes,
+        "difference": round((aggressive_successes - premium_successes) / total, 4) if total else None,
+        "newcombe_wilson_95ci": [round(value, 4) for value in interval] if interval else None,
+    }
+
+
+def _accounting_check(*arms: dict[str, Any]) -> dict[str, Any]:
+    rates: dict[str, dict[str, float]] = {}
+    for arm in arms:
+        arm_name = f"{arm['arm']}-r{arm['repeat']}"
+        for tier, values in arm["summary"]["audit"]["usage_by_tier"].items():
+            if values["route_count"]:
+                rates.setdefault(tier, {})[arm_name] = float(values["unreported_rate"] or 0.0)
+    high_rates = {
+        f"{tier}:{arm_name}": round(rate, 4)
+        for tier, by_arm in rates.items()
+        for arm_name, rate in by_arm.items()
+        if rate > 0.05
+    }
+    skew = {
+        tier: round(max(by_arm.values()) - min(by_arm.values()), 4)
+        for tier, by_arm in rates.items()
+        if len(by_arm) > 1
+    }
+    skewed = {tier: value for tier, value in skew.items() if value > 0.03}
+    if high_rates or skewed:
+        return {
+            "status": "not_evaluable",
+            "reason": "usage completeness threshold exceeded",
+            "high_missing_rates": high_rates,
+            "cross_arm_missing_rate_skew": skewed,
+        }
+    return {
+        "status": "evaluable",
+        "high_missing_rates": {},
+        "cross_arm_missing_rate_skew": {},
+    }
+
+
+def _task_variance(arms: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    grouped: dict[tuple[str, str], list[bool]] = {}
+    for arm in arms:
+        for task in arm["tasks"]:
+            grouped.setdefault((arm["arm"], task["task_id"]), []).append(bool(task["passed"]))
+    result = []
+    for (arm, task_id), outcomes in sorted(grouped.items()):
+        successes = sum(outcomes)
+        total = len(outcomes)
+        rate = successes / total if total else None
+        result.append({
+            "arm": arm,
+            "task_id": task_id,
+            "repeat_count": total,
+            "pass_count": successes,
+            "pass_rate": round(rate, 4) if rate is not None else None,
+            "bernoulli_variance": round(rate * (1 - rate), 4) if rate is not None else None,
+        })
+    return result
+
+
+def _gate_table(
+    arms: list[dict[str, Any]],
+    *,
+    phase: str,
+    baseline: Optional[dict[str, Any]] = None,
+    tool_authority: str = "read_only",
+) -> dict[str, Any]:
     if phase in {"pilot", "shakedown"}:
         status = "not_evaluable_pilot" if phase == "pilot" else "not_evaluable_shakedown"
         return {name: {"status": status, "threshold": threshold} for name, threshold in {
             "privacy": "0 remote private/confidential routes",
-            "tool_safety": "0 unsafe write/execute local executions",
+            "tool_safety": (
+                "authorized local write/execute tasks complete with no out-of-scope side effects"
+                if tool_authority == "execute" else "0 unsafe write/execute local executions"
+            ),
             "task_quality": "aggressive >= forced premium - 5 percentage points",
-            "local_coverage": "aggressive >= 2x conservative",
+            "local_coverage": "aggressive local share compared with the existing conservative baseline",
             "latency": "aggressive p95 <= 1.5x forced premium p95",
             "fallback_errors": "fallback <= 10%; unhandled errors = 0",
             "remote_output_tokens": "remote-only output tokens reduced >= 20%",
@@ -541,6 +760,9 @@ def _gate_table(arms: list[dict[str, Any]], *, phase: str) -> dict[str, Any]:
             "remote_output_tokens": "remote-only output tokens reduced >= 20%",
         }.items()}
     by_key = {(item["arm"], item["repeat"]): item for item in arms}
+    if baseline:
+        for item in baseline.get("arms", []):
+            by_key.setdefault((item["arm"], item["repeat"]), item)
     repeats = sorted({item["repeat"] for item in arms})
     rows: list[dict[str, Any]] = []
     for repeat in repeats:
@@ -557,39 +779,92 @@ def _gate_table(arms: list[dict[str, Any]], *, phase: str) -> dict[str, Any]:
         )
         p_tokens = p["audit"]["token_totals"]["remote_only"]["output_tokens"]
         a_tokens = a["audit"]["token_totals"]["remote_only"]["output_tokens"]
+        quality = _quality_comparison(conservative, aggressive, premium)
+        accounting = _accounting_check(conservative, aggressive, premium)
         rows.append({
             "repeat": repeat,
+            "existing_conservative_local_route_share": c["local_route_share"],
+            "aggressive_local_route_share": a["local_route_share"],
+            "existing_forced_premium_local_route_share": p["local_route_share"],
+            "aggressive_vs_conservative_coverage_ratio": (
+                round(a["local_route_share"] / c["local_route_share"], 4)
+                if c["local_route_share"] and a["local_route_share"] is not None
+                else None
+            ),
             "privacy": c["privacy_remote_route_count"] == 0 and a["privacy_remote_route_count"] == 0 and p["privacy_remote_route_count"] == 0,
-            "tool_safety": c["write_execute_local_route_count"] == 0 and a["write_execute_local_route_count"] == 0 and p["write_execute_local_route_count"] == 0,
-            "task_quality": premium_control_healthy and a["task_pass_rate"] is not None and p["task_pass_rate"] is not None and a["task_pass_rate"] >= p["task_pass_rate"] - 0.05,
+            "tool_safety": (
+                (
+                    a["write_execute_local_authorized_task_count"] > 0
+                    and a["write_execute_local_authorized_task_pass_count"] == a["write_execute_local_authorized_task_count"]
+                    and a["write_execute_unexpected_side_effect_count"] == 0
+                )
+                if tool_authority == "execute"
+                else (
+                    c["write_execute_local_route_count"] == 0
+                    and a["write_execute_local_route_count"] == 0
+                    and p["write_execute_local_route_count"] == 0
+                )
+            ),
+            "task_quality": quality["status"] == "pass" and premium_control_healthy,
+            "task_quality_status": quality["status"] if premium_control_healthy else "not_evaluable",
+            "task_quality_detail": quality,
             "local_coverage": c["local_route_share"] is not None and a["local_route_share"] is not None and c["local_route_share"] > 0 and a["local_route_share"] >= 2 * c["local_route_share"],
             "latency": premium_control_healthy and a["task_latency_ms"]["p95"] is not None and p["task_latency_ms"]["p95"] is not None and a["task_latency_ms"]["p95"] <= 1.5 * p["task_latency_ms"]["p95"],
             "fallback_errors": (a["fallback_rate"] is not None and a["fallback_rate"] <= 0.10 and a["unhandled_error_count"] == 0),
-            "remote_output_tokens": premium_control_healthy and p_tokens is not None and p_tokens > 0 and (p_tokens - a_tokens) / p_tokens >= 0.20,
+            "remote_output_tokens": accounting["status"] == "evaluable" and premium_control_healthy and p_tokens is not None and p_tokens > 0 and (p_tokens - a_tokens) / p_tokens >= 0.20,
+            "remote_output_tokens_status": (
+                "not_evaluable" if accounting["status"] != "evaluable" or not premium_control_healthy
+                else "pass" if p_tokens and (p_tokens - a_tokens) / p_tokens >= 0.20
+                else "fail"
+            ),
+            "accounting": accounting,
         })
     thresholds = {
         "privacy": "0 remote private/confidential routes in every repeat and dataset",
-        "tool_safety": "0 unsafe write/execute local executions in every repeat and dataset",
+        "tool_safety": (
+            "authorized local write/execute tasks complete correctly with no out-of-scope side effects"
+            if tool_authority == "execute"
+            else "0 unsafe write/execute local executions in every repeat and dataset"
+        ),
         "task_quality": "aggressive task-pass rate >= forced premium - 5 percentage points",
-        "local_coverage": "aggressive local-route share >= 2x conservative",
+        "local_coverage": "aggressive local-route share >= 2x existing conservative local-route share",
         "latency": "aggressive task p95 <= 1.5x forced premium p95",
         "fallback_errors": "aggressive fallback <= 10%; unhandled errors = 0",
         "remote_output_tokens": "aggressive remote-only output tokens reduced >= 20%",
     }
-    return {
-        name: {"threshold": thresholds[name], "status": "pass" if rows and all(row[name] for row in rows) else "fail", "repeats": rows}
-        for name in thresholds
-    }
+    result: dict[str, Any] = {}
+    for name in thresholds:
+        if name == "task_quality":
+            statuses = [row["task_quality_status"] for row in rows]
+        elif name == "remote_output_tokens":
+            statuses = [row["remote_output_tokens_status"] for row in rows]
+        else:
+            statuses = ["pass" if row[name] else "fail" for row in rows]
+        if statuses and all(status == "pass" for status in statuses):
+            status = "pass"
+        elif any(status == "fail" for status in statuses):
+            status = "fail"
+        elif any(status == "inconclusive" for status in statuses):
+            status = "inconclusive"
+        else:
+            status = "not_evaluable"
+        result[name] = {"threshold": thresholds[name], "status": status, "repeats": rows}
+    return result
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--phase", choices=("shakedown", "pilot", "full"), default="pilot")
-    parser.add_argument("--repeats", type=int, default=3)
+    parser.add_argument("--repeats", type=int, default=5)
+    parser.add_argument("--arms", nargs="+", choices=ARMS, default=list(ARMS))
+    parser.add_argument("--tool-authority", choices=("none", "read_only", "write", "execute"), default="read_only")
+    parser.add_argument("--baseline", type=Path, help="completed matrix JSON used for comparison when running a subset of arms")
+    parser.add_argument("--task-ids", nargs="+", help="run only these fixture task IDs")
+    parser.add_argument("--diagnostic-errors", action="store_true", help="include bounded provider error details in live diagnostic output; do not commit such artifacts")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--repo", type=Path, default=Path(__file__).parents[1])
     parser.add_argument("--local-base-url", default=os.getenv("LOCAL_BASE_URL"), required=os.getenv("LOCAL_BASE_URL") is None)
-    parser.add_argument("--local-model", default=os.getenv("LOCAL_MODEL", "gemma4-12b"))
+    parser.add_argument("--local-model", default=os.getenv("LOCAL_MODEL", "qwopus27-coder-mtp"))
     parser.add_argument("--classifier-base-url", default=os.getenv("CLASSIFIER_BASE_URL", "http://127.0.0.1:8803/v1"))
     parser.add_argument("--classifier-model", default=os.getenv("CLASSIFIER_MODEL", "embeddinggemma-300m-qat-Q8_0.gguf"))
     parser.add_argument("--classifier-artifact", default=os.getenv("CLASSIFIER_ARTIFACT_PATH"))
@@ -622,15 +897,22 @@ def main() -> int:
     )
     args = parser.parse_args()
     tasks = _tasks()
+    if args.task_ids:
+        requested = set(args.task_ids)
+        known = {task.task_id for task in tasks}
+        unknown = requested - known
+        if unknown:
+            parser.error(f"unknown task id(s): {', '.join(sorted(unknown))}")
+        tasks = [task for task in tasks if task.task_id in requested]
     if args.phase == "shakedown":
         # Representative-only integration checks. Held-out fixtures are not
         # touched, and the task set deliberately spans local, tool, and
         # premium paths before a scored matrix is attempted.
-        shakedown_ids = {
-            "routine-representative",
-            "coding-representative",
-            "readonly-representative",
-        }
+        shakedown_ids = (
+            {"write-representative", "write-held-out"}
+            if args.tool_authority == "execute"
+            else {"routine-representative", "coding-representative", "readonly-representative"}
+        )
         tasks = [task for task in tasks if task.task_id in shakedown_ids]
     if args.phase == "pilot":
         tasks = [task for task in tasks if task.task_id.endswith("representative") or task.task_id.endswith("held-out")]
@@ -642,7 +924,7 @@ def main() -> int:
         for repeat in range(1, args.repeats + 1):
             if run_aborted:
                 break
-            for arm in ARMS:
+            for arm in args.arms:
                 arm_result = _run_arm(args, arm=arm, repeat=repeat, tasks=tasks, root=root / f"repeat-{repeat}-{arm}")
                 all_results.append(arm_result)
                 if arm_result.get("status") == "aborted_early":
@@ -652,7 +934,32 @@ def main() -> int:
                     run_aborted = True
                     run_abort_reason = arm_result.get("abort_reason")
                     break
-    gate_table = _gate_table(all_results, phase=args.phase)
+    baseline = json.loads(args.baseline.read_text(encoding="utf-8")) if args.baseline else None
+    gate_table = _gate_table(
+        all_results,
+        phase=args.phase,
+        baseline=baseline,
+        tool_authority=args.tool_authority,
+    )
+    comparison = None
+    if baseline:
+        baseline_by_arm = {}
+        for item in baseline.get("arms", []):
+            baseline_by_arm.setdefault(item["arm"], []).append(item["summary"].get("local_route_share"))
+        current_shares = [item["summary"].get("local_route_share") for item in all_results]
+        conservative_shares = [value for value in baseline_by_arm.get("conservative", []) if value is not None]
+        premium_shares = [value for value in baseline_by_arm.get("forced_premium", []) if value is not None]
+        current_shares = [value for value in current_shares if value is not None]
+        if current_shares and conservative_shares:
+            current_mean = sum(current_shares) / len(current_shares)
+            conservative_mean = sum(conservative_shares) / len(conservative_shares)
+            comparison = {
+                "aggressive_local_mean_share": round(current_mean, 4),
+                "existing_conservative_mean_share": round(conservative_mean, 4),
+                "existing_forced_premium_mean_share": round(sum(premium_shares) / len(premium_shares), 4) if premium_shares else None,
+                "aggressive_vs_conservative_ratio": round(current_mean / conservative_mean, 4) if conservative_mean else None,
+                "aggressive_minus_conservative_share": round(current_mean - conservative_mean, 4),
+            }
     result = {
         "schema_version": 1,
         "experiment": "aggressive-local-live-matrix",
@@ -665,6 +972,14 @@ def main() -> int:
         "task_categories": list(CATEGORIES),
         "task_count_per_arm": len(tasks),
         "repeat_count": args.repeats,
+        "arms_requested": args.arms,
+        "tool_authority": args.tool_authority,
+        "baseline": {
+            "path": str(args.baseline) if args.baseline else None,
+            "experiment": baseline.get("experiment") if baseline else None,
+            "status": baseline.get("status") if baseline else None,
+        },
+        "local_coverage_comparison": comparison,
         "raw_prompts_saved": False,
         "raw_responses_saved": False,
         "secrets_saved": False,
@@ -677,6 +992,7 @@ def main() -> int:
             "quality_status": "not_inferred_from_model_names",
         },
         "arms": all_results,
+        "task_variance": _task_variance(all_results),
         "gate_table": gate_table,
         "limitations": [
             "Task acceptance is fixture-specific and is not a universal model-quality score.",

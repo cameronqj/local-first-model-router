@@ -23,30 +23,48 @@ class TokenUsage(BaseModel):
 
 
 def usage_from_response(response: Any) -> Optional[TokenUsage]:
-    """Normalize chat-completions and Responses usage objects."""
+    """Normalize provider-reported usage objects without estimating tokens."""
 
-    if not isinstance(response, dict) or not isinstance(response.get("usage"), dict):
+    if not isinstance(response, dict):
         return None
-    raw = response["usage"]
-    input_tokens = raw.get("prompt_tokens", raw.get("input_tokens"))
-    output_tokens = raw.get("completion_tokens", raw.get("output_tokens"))
-    total_tokens = raw.get("total_tokens")
-    output_details = raw.get("completion_tokens_details", raw.get("output_tokens_details", {}))
-    input_details = raw.get("prompt_tokens_details", raw.get("input_tokens_details", {}))
+    raw = response.get("usage")
+    if isinstance(raw, dict):
+        input_tokens = raw.get("prompt_tokens", raw.get("input_tokens"))
+        output_tokens = raw.get("completion_tokens", raw.get("output_tokens"))
+        total_tokens = raw.get("total_tokens")
+        output_details = raw.get("completion_tokens_details", raw.get("output_tokens_details", {}))
+        input_details = raw.get("prompt_tokens_details", raw.get("input_tokens_details", {}))
+        return TokenUsage(
+            input_tokens=input_tokens if isinstance(input_tokens, int) else None,
+            output_tokens=output_tokens if isinstance(output_tokens, int) else None,
+            total_tokens=total_tokens if isinstance(total_tokens, int) else None,
+            reasoning_tokens=(
+                output_details.get("reasoning_tokens")
+                if isinstance(output_details, dict) and isinstance(output_details.get("reasoning_tokens"), int)
+                else None
+            ),
+            cache_read_tokens=(
+                input_details.get("cached_tokens")
+                if isinstance(input_details, dict) and isinstance(input_details.get("cached_tokens"), int)
+                else None
+            ),
+        )
+    normalized = response.get("normalizedUsage")
+    if not isinstance(normalized, dict):
+        return None
+    input_tokens = normalized.get("inputTokens")
+    output_tokens = normalized.get("outputTokens")
+    reasoning_tokens = normalized.get("reasoningTokens")
+    cache_read_tokens = normalized.get("cacheReadTokens")
+    cache_writes = [normalized.get("cacheWrite5mTokens"), normalized.get("cacheWrite1hTokens")]
+    cache_write_tokens = sum(value for value in cache_writes if isinstance(value, int))
     return TokenUsage(
         input_tokens=input_tokens if isinstance(input_tokens, int) else None,
         output_tokens=output_tokens if isinstance(output_tokens, int) else None,
-        total_tokens=total_tokens if isinstance(total_tokens, int) else None,
-        reasoning_tokens=(
-            output_details.get("reasoning_tokens")
-            if isinstance(output_details, dict) and isinstance(output_details.get("reasoning_tokens"), int)
-            else None
-        ),
-        cache_read_tokens=(
-            input_details.get("cached_tokens")
-            if isinstance(input_details, dict) and isinstance(input_details.get("cached_tokens"), int)
-            else None
-        ),
+        total_tokens=normalized.get("totalTokens") if isinstance(normalized.get("totalTokens"), int) else None,
+        reasoning_tokens=reasoning_tokens if isinstance(reasoning_tokens, int) else None,
+        cache_read_tokens=cache_read_tokens if isinstance(cache_read_tokens, int) else None,
+        cache_write_tokens=cache_write_tokens or None,
     )
 
 

@@ -17,9 +17,14 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from .audit import RouteUsage
 from .backends import backend_status
 from .catalog import ModelCatalog
-from .errors import NoSafeBackendError, ProviderError, RoutingError
+from .errors import NoSafeBackendError, ProviderError, RoutingError, SensitivityDetectorError
 from .metrics import usage_from_response
-from .policy import SessionSensitivityStore, infer_sensitivity, resolve_tool_authority
+from .policy import (
+    SessionSensitivityStore,
+    ToolLoopAffinityStore,
+    infer_sensitivity,
+    resolve_tool_authority,
+)
 from .routing import Router
 
 _TOOL_AUTHORITY_HEADER = "x-local-first-tool-authority"
@@ -67,6 +72,32 @@ def _message_shape(messages: list[dict[str, Any]]) -> dict[str, Any]:
         "message_content_types": content_types,
         "message_tool_call_count": tool_call_count,
     }
+
+
+def _tool_loop_continuation(messages: list[dict[str, Any]]) -> bool:
+    """Detect assistant tool calls followed by one or more tool results."""
+
+    saw_tool_call = False
+    for message in messages:
+        if message.get("role") == "assistant" and isinstance(message.get("tool_calls"), list) and message["tool_calls"]:
+            saw_tool_call = True
+        elif saw_tool_call and message.get("role") in {"tool", "function"}:
+            return True
+    return False
+
+
+def _tool_loop_affinity_key(messages: list[dict[str, Any]]) -> Optional[str]:
+    """Hash system/developer instructions and the first user turn only."""
+
+    first_user = next((message for message in messages if message.get("role") == "user"), None)
+    if first_user is None:
+        return None
+    prefix = {
+        "system": [message.get("content", "") for message in messages if message.get("role") in {"system", "developer"}],
+        "first_user": first_user.get("content", ""),
+    }
+    rendered = json.dumps(prefix, sort_keys=True, separators=(",", ":"), default=str)
+    return hashlib.sha256(rendered.encode("utf-8")).hexdigest()
 
 
 def _elapsed_ms(started: float) -> float:
@@ -189,12 +220,14 @@ class RouterService:
         routing_model_alias: str = "local-first-router",
         ingress_token: Optional[str] = None,
         sensitivity_store: Optional[SessionSensitivityStore] = None,
+        tool_loop_affinity_store: Optional[ToolLoopAffinityStore] = None,
     ) -> None:
         self.router = router
         self.catalog = catalog or ModelCatalog()
         self.routing_model_alias = routing_model_alias
         self.ingress_token = ingress_token
         self.sensitivity_store = sensitivity_store or SessionSensitivityStore()
+        self.tool_loop_affinity_store = tool_loop_affinity_store or ToolLoopAffinityStore()
 
     def models(self) -> dict[str, Any]:
         data = [
@@ -308,6 +341,7 @@ class RouterService:
             unknown_default=(
                 "private" if self.router.policy.unknown_sensitivity_mode == "local_only" else "public"
             ),
+            detector=self.router.sensitivity_detector,
         )
         session_id = _session_id(body, session_header)
         # Sanitized request-shape diagnostic: enough to see whether a harness
@@ -327,6 +361,9 @@ class RouterService:
                 ",".join(sorted(k for k in body.keys())),
             )
         effective_sensitivity = self.sensitivity_store.elevate(session_id, request_sensitivity)
+        continuation = _tool_loop_continuation(messages)
+        affinity_key = _tool_loop_affinity_key(messages)
+        affinity_tier = self.tool_loop_affinity_store.get(affinity_key) if continuation else None
 
         plan = self.router.route(
             messages,
@@ -335,7 +372,10 @@ class RouterService:
             explicit_sensitivity=effective_sensitivity,
             required_capabilities=required_capabilities,
             tool_authority=tool_authority,
+            affinity_tier=affinity_tier,
         )
+        if affinity_key and "tool_call" in required_capabilities:
+            self.tool_loop_affinity_store.set(affinity_key, plan.selected_tier)
         forwarded = deepcopy(body)
         forwarded["model"] = plan.selected_model
         # Router controls are local extensions; do not send them to providers.
@@ -347,10 +387,22 @@ class RouterService:
             "message_count": len(messages),
             "tool_count": len(forwarded.get("tools", [])) if isinstance(forwarded.get("tools"), list) else 0,
             "has_response_format": isinstance(forwarded.get("response_format"), dict),
+            "tool_loop_continuation": continuation,
+            "tool_loop_affinity": affinity_tier,
             "body_keys": sorted(str(key) for key in forwarded),
             **_message_shape(messages),
         }
         backend = next(backend for backend in self.router.backends if backend.name == plan.backend_name)
+        stream_usage_requested = False
+        if forwarded.get("stream") is True and endpoint_capability == "chat_completions":
+            stream_usage_requested = backend.supports_stream_usage
+            if stream_usage_requested:
+                stream_options = forwarded.get("stream_options")
+                stream_options = dict(stream_options) if isinstance(stream_options, dict) else {}
+                stream_options["include_usage"] = True
+                forwarded["stream_options"] = stream_options
+        request_shape["stream_usage_requested"] = stream_usage_requested
+        request_shape["stream_usage_supported"] = backend.supports_stream_usage
         started = time.perf_counter()
         try:
             if endpoint_capability == "responses":
@@ -366,12 +418,21 @@ class RouterService:
                 error_type=type(exc).__name__,
                 error_status_code=exc.status_code,
                 error_operation=exc.operation,
+                error_detail=exc.response_detail if self.router.audit.debug else None,
                 request_shape=request_shape,
                 streamed=forwarded.get("stream") is True,
             )
+            if self.router.audit.debug and exc.response_detail:
+                _LOGGER.error(
+                    "provider_error backend=%s status=%s operation=%s detail=%s",
+                    exc.backend,
+                    exc.status_code,
+                    exc.operation,
+                    exc.response_detail,
+                )
             raise
         if forwarded.get("stream") is True:
-            response = self._record_stream_usage(response, plan, started)
+            response = self._record_stream_usage(response, plan, started, request_shape=request_shape)
         else:
             self._record_usage(plan, usage_from_response(response), latency_ms=_elapsed_ms(started))
         return response, plan
@@ -387,6 +448,7 @@ class RouterService:
         error_type: Optional[str] = None,
         error_status_code: Optional[int] = None,
         error_operation: Optional[str] = None,
+        error_detail: Optional[str] = None,
         request_shape: Optional[dict[str, Any]] = None,
         streamed: bool = False,
     ) -> None:
@@ -403,40 +465,97 @@ class RouterService:
                 error_type=error_type,
                 error_status_code=error_status_code,
                 error_operation=error_operation,
+                error_detail=error_detail,
                 request_shape=request_shape,
                 streamed=streamed,
             )
         )
 
-    def _record_stream_usage(self, response: Iterator[bytes], plan: Any, started: float) -> Iterator[bytes]:
+    def _record_stream_usage(
+        self,
+        response: Iterator[bytes],
+        plan: Any,
+        started: float,
+        *,
+        request_shape: dict[str, Any],
+    ) -> Iterator[bytes]:
         recorded = False
         first_chunk_at: Optional[float] = None
         usage = None
         error_type: Optional[str] = None
+        pending = ""
+        usage_objects_seen = 0
+        usage_objects_parsed = 0
+        terminal_seen = False
+        terminal_tail: list[bytes] = []
         try:
             for chunk in response:
                 if first_chunk_at is None and chunk:
                     first_chunk_at = time.perf_counter()
-                yield chunk
-                if recorded:
-                    continue
-                for line in chunk.decode("utf-8", errors="replace").splitlines():
-                    if not line.startswith("data:"):
-                        continue
-                    payload = line[5:].strip()
-                    if payload == "[DONE]":
-                        continue
+                if not recorded:
+                    pending += chunk.decode("utf-8", errors="replace")
+                    lines = pending.splitlines(keepends=True)
+                    pending = ""
+                    if lines and not lines[-1].endswith(("\n", "\r")):
+                        pending = lines.pop()
+                    terminal_in_chunk = any(
+                        '"finish_reason"' in line or line.strip() == "data: [DONE]"
+                        for line in lines
+                    )
+                    for line in lines:
+                        if not line.startswith("data:"):
+                            continue
+                        payload = line[5:].strip()
+                        if payload == "[DONE]":
+                            continue
+                        try:
+                            parsed = json.loads(payload)
+                            if isinstance(parsed, dict) and (
+                                isinstance(parsed.get("usage"), dict)
+                                or isinstance(parsed.get("normalizedUsage"), dict)
+                            ):
+                                usage_objects_seen += 1
+                            usage = usage_from_response(parsed)
+                        except (UnicodeDecodeError, json.JSONDecodeError, TypeError):
+                            continue
+                        if usage is not None:
+                            usage_objects_parsed += 1
+                            recorded = True
+                            break
+                    terminal_seen = terminal_seen or terminal_in_chunk
+                # Parse before yielding: a downstream client may stop reading
+                # immediately after the final usage-bearing chunk.
+                if terminal_seen:
+                    terminal_tail.append(chunk)
+                else:
+                    yield chunk
+            if not recorded and pending.startswith("data:"):
+                payload = pending[5:].strip()
+                if payload != "[DONE]":
                     try:
-                        usage = usage_from_response(json.loads(payload))
+                        parsed = json.loads(payload)
+                        if isinstance(parsed, dict) and (
+                            isinstance(parsed.get("usage"), dict)
+                            or isinstance(parsed.get("normalizedUsage"), dict)
+                        ):
+                            usage_objects_seen += 1
+                        usage = usage_from_response(parsed)
+                        if usage is not None:
+                            usage_objects_parsed += 1
                     except (UnicodeDecodeError, json.JSONDecodeError, TypeError):
-                        continue
-                    if usage is not None:
-                        recorded = True
-                        break
+                        usage = None
+            # Some OpenAI-compatible gateways emit normalized usage in an
+            # inference-cost event after [DONE]. Drain the provider stream
+            # before releasing terminal chunks so a downstream client cannot
+            # close the stream before that provider metadata is observed.
+            for chunk in terminal_tail:
+                yield chunk
         except Exception as exc:
             error_type = type(exc).__name__
             raise
         finally:
+            request_shape["stream_usage_objects_seen"] = usage_objects_seen
+            request_shape["stream_usage_objects_parsed"] = usage_objects_parsed
             self._record_usage(
                 plan,
                 usage,
@@ -444,6 +563,7 @@ class RouterService:
                 ttft_ms=((first_chunk_at - started) * 1000 if first_chunk_at is not None else None),
                 completion_status="provider_error" if error_type else "completed",
                 error_type=error_type,
+                request_shape=request_shape,
                 streamed=True,
             )
 
@@ -543,6 +663,8 @@ def create_app(service: RouterService) -> FastAPI:
                 status_code=502,
                 detail={"type": "provider_error", "backend": exc.backend, "message": str(exc)},
             ) from exc
+        except SensitivityDetectorError as exc:
+            raise HTTPException(status_code=503, detail={"type": exc.reason_code, "message": str(exc)}) from exc
         except RoutingError as exc:
             raise HTTPException(status_code=400, detail={"type": exc.reason_code, "message": str(exc)}) from exc
 
@@ -580,6 +702,8 @@ def create_app(service: RouterService) -> FastAPI:
                 status_code=502,
                 detail={"type": "provider_error", "backend": exc.backend, "message": str(exc)},
             ) from exc
+        except SensitivityDetectorError as exc:
+            raise HTTPException(status_code=503, detail={"type": exc.reason_code, "message": str(exc)}) from exc
         except RoutingError as exc:
             raise HTTPException(status_code=400, detail={"type": exc.reason_code, "message": str(exc)}) from exc
 

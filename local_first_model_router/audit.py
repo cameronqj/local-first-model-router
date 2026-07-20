@@ -66,6 +66,7 @@ class RouteUsage(BaseModel):
     error_type: Optional[str] = None
     error_status_code: Optional[int] = Field(default=None, ge=100, le=599)
     error_operation: Optional[str] = None
+    error_detail: Optional[str] = None
     request_shape: Optional[dict[str, Any]] = None
     streamed: bool = False
 

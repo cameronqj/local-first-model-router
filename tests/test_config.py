@@ -30,6 +30,20 @@ def test_indexed_environment_config_can_declare_responses_capability(monkeypatch
     assert config.backends[0].capabilities == {"responses": True}
 
 
+def test_stream_usage_support_is_enabled_by_default_and_can_be_disabled(tmp_path):
+    path = tmp_path / "router.json"
+    path.write_text(json.dumps({
+        "local": {"base_url": "http://local/v1", "model": "local", "supports_stream_usage": False},
+        "backends": [{
+            "name": "remote", "tier": "premium_remote", "base_url": "http://remote/v1",
+            "model": "remote",
+        }],
+    }))
+    config = config_module.load_config(str(path))
+    assert config.local.supports_stream_usage is False
+    assert config.backends[0].supports_stream_usage is True
+
+
 def test_json_config_references_key_without_storing_secret(tmp_path, monkeypatch):
     path = tmp_path / "router.json"
     path.write_text(json.dumps({

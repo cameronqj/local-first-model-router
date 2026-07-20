@@ -236,6 +236,15 @@ Provider-reported token usage is recorded as redacted `route_usage` audit events
 when an upstream response includes usage. Missing usage is reported as
 unaccounted; the router does not estimate tokens from raw prompts.
 
+The default `policy.sensitivity_detector` is `keyword`. The optional local
+Presidio detector can be enabled with `sensitivity_detector: "presidio"` after
+installing `python3 -m pip install -e ".[presidio]"` and a local spaCy language
+model. Presidio is advisory: explicit sensitivity and deterministic policy
+remain authoritative. If the optional detector is selected but cannot
+initialize, the router fails closed rather than silently reverting to keyword
+matching. It is not enabled by default and must be measured on a synthetic PII
+fixture before any deployment default changes.
+
 ## Development
 
 ```bash

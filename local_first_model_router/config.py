@@ -30,6 +30,7 @@ class EndpointConfig(BaseModel):
     enabled: bool = True
     timeout_seconds: float = Field(default=30.0, gt=0)
     capabilities: dict[str, bool] = Field(default_factory=dict)
+    supports_stream_usage: bool = True
 
 
 class ClassifierConfig(EndpointConfig):
@@ -224,6 +225,7 @@ def build_service(
         client=local_client,
         api_key=local_key,
         on_demand_model_id=config.local.model,
+        supports_stream_usage=config.local.supports_stream_usage,
     )
     if classifier_config.kind == "embedding":
         classifier = EmbeddingClassifier(
@@ -261,6 +263,7 @@ def build_service(
             enabled=True,
             client=client,
             api_key=key,
+            supports_stream_usage=provider.supports_stream_usage,
         )
         backends.append(backend)
         catalog_records.extend(records)

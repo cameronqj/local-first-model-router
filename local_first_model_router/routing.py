@@ -12,7 +12,7 @@ from .backends import Backend, BackendTier
 from .classifier import Classifier, RiskDecision, RoutingDecision
 from .embedding import EmbeddingDecision
 from .errors import ClassificationError, NoSafeBackendError
-from .policy import RouterPolicy, infer_sensitivity
+from .policy import RouterPolicy, build_sensitivity_detector, infer_sensitivity
 
 
 class RoutePlan(BaseModel):
@@ -62,6 +62,7 @@ def fast_path(
     explicit_sensitivity: Optional[str] = None,
     required_capabilities: Optional[Sequence[str]] = None,
     unknown_sensitivity_mode: str = "public",
+    sensitivity_detector: Any = None,
 ) -> Optional[RoutingDecision]:
     """Classify obvious cases without spending a call on the local classifier."""
 
@@ -70,6 +71,7 @@ def fast_path(
         list(messages),
         explicit_sensitivity,
         unknown_default="private" if unknown_sensitivity_mode == "local_only" else "public",
+        detector=sensitivity_detector,
     )
     derived_capabilities = set(
         deterministic_capabilities(messages, required_capabilities=required_capabilities)
@@ -183,7 +185,12 @@ def apply_profile_policy(
         and "tool_call" in decision.required_capabilities
         and policy.local_tool_authority_allowed(tool_authority)
     ):
-        return decision.model_copy(update={"recommended_tier": "local"}), "aggressive_local_read_only_tool", False
+        reason_code = (
+            "aggressive_local_read_only_tool"
+            if tool_authority == "read_only"
+            else "aggressive_local_authorized_tool"
+        )
+        return decision.model_copy(update={"recommended_tier": "local"}), reason_code, False
     return decision, "", False
 
 
@@ -195,11 +202,17 @@ class Router:
         classifier: Classifier,
         policy: Optional[RouterPolicy] = None,
         audit: Optional[AuditRecorder] = None,
+        sensitivity_detector: Any = None,
     ) -> None:
         self.backends = list(backends)
         self.classifier = classifier
         self.policy = policy or RouterPolicy()
         self.audit = audit or AuditRecorder()
+        self.sensitivity_detector = (
+            sensitivity_detector
+            if sensitivity_detector is not None
+            else build_sensitivity_detector(self.policy.sensitivity_detector)
+        )
 
     def _candidates(self, tier: BackendTier, decision: RoutingDecision, requested_model: Optional[str]) -> list[tuple[Backend, str]]:
         result: list[tuple[Backend, str]] = []
@@ -285,6 +298,7 @@ class Router:
         requested_model: Optional[str],
         requested_provider: Optional[str],
         reason_code: str,
+        affinity_tier: Optional[BackendTier] = None,
     ) -> tuple[Backend, str, bool, str]:
         if requested_model:
             match = self._explicit_model(requested_model, decision, requested_provider)
@@ -302,8 +316,10 @@ class Router:
                     return backend, model.id, False, "explicit_provider_override"
             raise self._no_safe_backend("explicit provider is unavailable or not permitted by policy", decision)
 
-        tier = decision.recommended_tier
-        if self.policy.profile == "forced_local":
+        tier = affinity_tier or decision.recommended_tier
+        if affinity_tier is not None:
+            tiers = (affinity_tier,)
+        elif self.policy.profile == "forced_local":
             tiers = ("local",)
         else:
             tiers = (tier, *self.policy.fallback_tiers.get(tier, ()))
@@ -326,6 +342,7 @@ class Router:
         explicit_sensitivity: Optional[str] = None,
         required_capabilities: Optional[Sequence[str]] = None,
         tool_authority: str = "none",
+        affinity_tier: Optional[BackendTier] = None,
     ) -> RoutePlan:
         trace_id = new_trace_id()
         deterministic_requirements = deterministic_capabilities(
@@ -337,6 +354,7 @@ class Router:
             explicit_sensitivity=explicit_sensitivity,
             required_capabilities=deterministic_requirements,
             unknown_sensitivity_mode=self.policy.unknown_sensitivity_mode,
+            sensitivity_detector=self.sensitivity_detector,
         )
         classifier_reason = "fast_path"
         route_risk = "routine" if decision is not None and decision.recommended_tier == "local" else "complex"
@@ -357,6 +375,7 @@ class Router:
                             unknown_default=(
                                 "private" if self.policy.unknown_sensitivity_mode == "local_only" else "public"
                             ),
+                            detector=self.sensitivity_detector,
                         ),
                         confidence=signal.confidence,
                         recommended_tier=recommended_tier,
@@ -377,6 +396,7 @@ class Router:
                         unknown_default=(
                             "private" if self.policy.unknown_sensitivity_mode == "local_only" else "public"
                         ),
+                        detector=self.sensitivity_detector,
                     ),
                     confidence=0.0,
                     recommended_tier="premium_remote",
@@ -399,6 +419,7 @@ class Router:
                 unknown_default=(
                     "private" if self.policy.unknown_sensitivity_mode == "local_only" else "public"
                 ),
+                detector=self.sensitivity_detector,
             ),
             unknown_sensitivity_mode=self.policy.unknown_sensitivity_mode,
         )
@@ -411,6 +432,9 @@ class Router:
         )
         if profile_reason:
             reason = profile_reason
+        if affinity_tier is not None:
+            decision = decision.model_copy(update={"recommended_tier": affinity_tier})
+            reason = "tool_loop_affinity"
 
         try:
             if authority_blocked:
@@ -424,6 +448,7 @@ class Router:
                 requested_model=requested_model,
                 requested_provider=requested_provider,
                 reason_code=reason,
+                affinity_tier=affinity_tier,
             )
         except NoSafeBackendError as exc:
             details = {**exc.details, "trace_id": trace_id}

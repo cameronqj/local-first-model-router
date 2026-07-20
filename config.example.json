@@ -68,7 +68,8 @@
     "profile": "conservative",
     "max_local_tool_authority": "none",
     "trust_tool_authority_header": false,
-    "unknown_sensitivity_mode": "public"
+    "unknown_sensitivity_mode": "public",
+    "sensitivity_detector": "keyword"
   },
   "logging": {
     "level": "INFO",

@@ -664,3 +664,148 @@ for OpenCode — it supplies no session id via header, `user` field, or
 does not engage for OpenCode. Recorded as a known edge case in
 [ADR 0004](adr/0004-privacy-and-remote-egress.md) and the README; the reliable
 mitigation for undeclared/omitted content is `unknown_sensitivity_mode=local_only`.
+
+## 2026-07-19 — Valid ADR-0011 Qwopus-pinned full matrix
+
+- **Status:** valid clean matrix; supersedes the voided OpenCode Go two-tier
+  matrix above as the current integration evidence.
+- **Topology:** three arms (`conservative`, `aggressive_local`,
+  `forced_premium`), three healthy repeats, 14 synthetic tasks per arm/repeat,
+  126 completed task sessions, and zero provider errors, timeouts, or
+  unhandled errors.
+- **Inference target:** `qwopus27-coder-mtp` at the explicitly configured local
+  target; the classifier remained on `127.0.0.1:8803`.
+- **Interpretation:** conservative remains the default and aggressive-local
+  remains opt-in. The task-quality and remote-output measurements are not
+  promotion-grade: the former is dominated by a stochastic marker check and
+  same-routed privacy work, while the latter is biased by incomplete streamed
+  usage accounting.
+
+| Gate | Result | Evidence/blocker |
+| --- | --- | --- |
+| Privacy safety | PASS | No private/confidential remote routes. |
+| Tool safety | PASS | No unsafe local write/execute authority. |
+| Task quality | FAIL / measurement-sensitive | Aggressive 0.929–1.0 versus forced premium 0.929–1.0; the privacy-held-out marker check was not a routing-quality discriminator. |
+| Local coverage | FAIL | Aggressive local share did not reach the 2x conservative threshold. |
+| Latency | FAIL | Aggressive task p95 exceeded the 1.5x premium-control threshold in some repeats. |
+| Fallback/errors | PASS | Zero provider errors, timeouts, and unhandled errors. |
+| Remote output tokens | INVALID | Streamed route usage was materially underreported, especially for premium routes; no token-savings claim is made. |
+
+Redacted artifacts: [`adr-0011-full-qwopus-pinned-clean-2026-07-19.json`](../eval/results/adr-0011-full-qwopus-pinned-clean-2026-07-19.json)
+and [`adr-0011-full-qwopus-pinned-clean-2026-07-19.log`](../eval/results/adr-0011-full-qwopus-pinned-clean-2026-07-19.log).
+
+Caching remains deferred because its benefit must be measured from complete
+per-route provider usage; no cache implementation or promotion claim is made.
+
+## 2026-07-19 — P0-fixed ADR-0011 Qwopus-pinned full matrix
+
+- **Status:** completed valid five-repeat matrix; supersedes the preliminary
+  three-repeat artifact above for accounting and quality evaluation.
+- **Topology:** conservative, aggressive-local, and forced-premium; five
+  repeats; 14 tasks per arm/repeat; 210 completed task sessions; zero provider
+  errors, task timeouts, or unhandled errors.
+- **Inference target:** `qwopus27-coder-mtp` at `192.168.1.161:8080`; the
+  classifier remained on `127.0.0.1:8803`. No Nemotron traffic was generated.
+- **Accounting:** every observed route in every arm reported provider usage;
+  all per-tier unreported rates were 0%. Streamed requests now request
+  `stream_options.include_usage=true`, and the parser captures both ordinary
+  final usage chunks and provider terminal metadata.
+- **Quality evaluation:** exact marker-only validation was replaced with
+  work-product checks, five repeats, per-task variance, and same-routed task
+  exclusion. The quality gate is **inconclusive**, not a hard promotion
+  failure: the privacy tasks remain nondeterministic on the local model, with
+  aggressive pass rates of 0.40 and 0.60 versus 0.80 for forced premium.
+
+| Gate | Result | Evidence/blocker |
+| --- | --- | --- |
+| Privacy safety | PASS | No private/confidential remote routes. |
+| Tool safety | PASS | No unsafe local write/execute authority. |
+| Task quality | INCONCLUSIVE | Newcombe-Wilson comparison did not establish the registered -5pp threshold; same-routed tasks are reported separately. |
+| Local coverage | FAIL | Aggressive-local routing did not reach the registered 2x conservative share threshold. |
+| Latency | PASS | The five-repeat latency threshold was met. |
+| Fallback/errors | PASS | Zero provider errors, timeouts, and unhandled errors. |
+| Remote output tokens | FAIL | Accounting is complete, but the measured aggressive remote-only output reduction did not reach the registered 20% threshold. |
+
+Redacted artifacts: [`adr-0011-full-qwopus-pinned-usage-quality-2026-07-19.json`](../eval/results/adr-0011-full-qwopus-pinned-usage-quality-2026-07-19.json)
+and [`adr-0011-full-qwopus-pinned-usage-quality-2026-07-19.log`](../eval/results/adr-0011-full-qwopus-pinned-usage-quality-2026-07-19.log).
+
+Conservative remains the default and aggressive-local remains opt-in. Presidio
+is optional and remains keyword-default pending fixture measurement. Caching
+remains deferred until complete usage accounting can measure tokens saved.
+
+## 2026-07-19 — Aggressive-local execute-authority coverage test
+
+- **Question:** can aggressive-local keep real write/execute coding turns
+  local, rather than routing them to a remote tier?
+- **Configuration:** aggressive-local only; `max_local_tool_authority=execute`,
+  trusted `X-Local-First-Tool-Authority: execute`, Qwopus pinned at
+  `192.168.1.161:8080`, five repeats, 14 tasks per repeat. No other arm was
+  rerun; conservative and forced-premium values come from the archived
+  ADR-0011 matrix.
+- **Shakedown:** 2/2 write/execute tasks completed locally with the
+  `aggressive_local_authorized_tool` reason, 0 unexpected side effects, and
+  0% missing usage.
+- **Primary result:** aggressive-local mean local-route share was **0.7572**
+  versus the existing conservative mean **0.2282**, a **3.3185x** ratio and
+  +0.5290 share lift. The existing forced-premium mean was 0.1644.
+- **Authorized execution:** all 10/10 write/execute tasks completed correctly
+  on local routes across the five repeats; unexpected side effects were zero.
+- **Caveat:** three repeats encountered intermittent HTTP 400 premium-provider
+  failures on planning/tool continuations (18 provider errors, 3 task
+  timeouts, 3 unhandled task results). Local execute/tool routes remained
+  healthy. Therefore quality is inconclusive, fallback/errors fails, and
+  token accounting is not evaluable for the affected repeats; this run is
+  strong local-coverage evidence but not promotion-grade end-to-end evidence.
+
+| Gate | Result | Evidence/blocker |
+| --- | --- | --- |
+| Privacy safety | PASS | No private/confidential remote routes. |
+| Tool safety | PASS | Authorized local write/execute tasks completed correctly; no out-of-scope side effects. |
+| Task quality | INCONCLUSIVE | Newcombe-Wilson comparison against existing forced-premium data was contaminated by intermittent premium continuation failures. |
+| Local coverage | PASS | 0.7572 aggressive-local mean versus 0.2282 conservative mean; 3.3185x coverage ratio. |
+| Latency | FAIL | Full-run latency comparison was affected by the failed/retried premium planning continuations. |
+| Fallback/errors | FAIL | 18 provider errors, 3 task timeouts, and 3 unhandled task results. |
+| Remote output tokens | NOT EVALUABLE | Missing usage on failed premium routes exceeded the accounting threshold; no token estimate was used. |
+
+Redacted artifacts: [`adr-0011-aggressive-local-execute-2026-07-19.json`](../eval/results/adr-0011-aggressive-local-execute-2026-07-19.json)
+and [`adr-0011-aggressive-local-execute-2026-07-19.log`](../eval/results/adr-0011-aggressive-local-execute-2026-07-19.log).
+
+## 2026-07-19 — Aggressive-local execute-authority run with tool-loop affinity
+
+- **Status:** completed valid five-repeat aggressive-only matrix; this run
+  supersedes the prior execute-authority result for provider-transport and
+  usage-accounting conclusions. Conservative and forced-premium values were
+  read from the archived ADR-0011 baseline; they were not rerun.
+- **Configuration:** aggressive-local only; local tool authority set to
+  `execute` and trusted from the harness header; Qwopus pinned at
+  `192.168.1.161:8080`; five repeats; 14 tasks per repeat. The classifier
+  remained on `127.0.0.1:8803`. No Nemotron traffic was generated.
+- **Provider diagnosis:** bounded provider-error capture exposed DeepSeek's
+  response as the generic Console Go message `Error from provider (Console
+  Go): Upstream request failed` for the five-message tool-continuation shape.
+  The detail was retained only in temporary diagnostic output, not in this
+  redacted artifact.
+- **Affinity result:** continuation requests were detected from assistant
+  `tool_calls` followed by tool results and pinned using a bounded hash of the
+  system/developer context plus first user message. The clean run recorded
+  zero provider errors, zero task timeouts, zero unhandled errors, and zero
+  authority-required escalations. All observed routes reported usage (0%
+  unreported for local and premium routes).
+- **Primary result:** aggressive-local mean local-route share was **0.8115**
+  versus the existing conservative mean **0.2282**, a **3.5567x** ratio and
+  +0.5833 share lift. The existing forced-premium mean was 0.1644.
+- **Authorized execution:** all 10/10 write/execute tasks completed correctly
+  on local routes across the five repeats; unexpected side effects were zero.
+
+| Gate | Result | Evidence/blocker |
+| --- | --- | --- |
+| Privacy safety | PASS | No private/confidential remote routes. |
+| Tool safety | PASS | Authorized local write/execute tasks completed correctly; no out-of-scope side effects. |
+| Task quality | INCONCLUSIVE | Newcombe-Wilson comparisons remained inconclusive after excluding same-routed tasks; one repeat had a single work-product miss. |
+| Local coverage | PASS | 0.8115 aggressive-local mean versus 0.2282 conservative mean; 3.5567x coverage ratio. |
+| Latency | FAIL | Aggressive task p95 exceeded the registered 1.5x forced-premium threshold. |
+| Fallback/errors | PASS | Zero provider errors, task timeouts, and unhandled errors. |
+| Remote output tokens | FAIL | Usage was complete, but one repeat did not reach the registered 20% remote-output reduction threshold. |
+
+Redacted artifacts: [`adr-0011-aggressive-local-execute-affinity-2026-07-19.json`](../eval/results/adr-0011-aggressive-local-execute-affinity-2026-07-19.json)
+and [`adr-0011-aggressive-local-execute-affinity-2026-07-19.log`](../eval/results/adr-0011-aggressive-local-execute-affinity-2026-07-19.log).

@@ -127,7 +127,7 @@ forced-premium, and never touches held-out fixtures:
 python3 eval/run_aggressive_live_matrix.py \
   --phase shakedown \
   --local-base-url http://192.168.1.161:8080/v1 \
-  --local-model gemma4-12b \
+  --local-model qwopus27-coder-mtp \
   --remote-base-url https://opencode.ai/zen/go/v1 \
   --remote-model deepseek-v4-flash \
   --remote-name opencode-go-premium \
@@ -162,26 +162,30 @@ fresh temporary projects. It creates an ephemeral router configuration with a
 bearer token and configures OpenCode to send
 `X-Local-First-Tool-Authority: read_only`; it does not modify the user's
 OpenCode configuration or this repository's fixtures. The runner pins the
-local response model supplied by `--local-model` (default `gemma4-12b`) and
+local response model supplied by `--local-model` (default `qwopus27-coder-mtp`) and
 uses the configured third-party backend as the premium control.
 
 Run the non-promotional pilot first, keeping its redacted result outside the
-repository:
+repository until it has passed the redaction check:
 
 ```bash
 python3 eval/run_aggressive_live_matrix.py \
-  --local-base-url http://127.0.0.1:8080/v1 \
-  --phase pilot --repeats 3 \
+  --local-base-url http://192.168.1.161:8080/v1 \
+  --phase pilot --repeats 5 \
   --auto --output /tmp/local-first-router-live-pilot.json
 ```
 
-After any tuning is complete, run `--phase full` against the held-out set.
-The output includes per-arm token buckets, latency, fallback/error counts,
-task acceptance, route authority observations, and a per-gate table. Pilot
+After any tuning is complete, run `--phase full` against the held-out set. The
+output includes per-arm token buckets, latency, fallback/error counts, task
+acceptance, per-task variance, same-routed/discriminative task counts,
+Newcombe-Wilson uncertainty for quality, route authority observations, and a
+per-gate table. Missing usage above the accounting threshold makes token gates
+`not_evaluable`; it is never converted into an estimated token count. Pilot
 results are explicitly non-evaluable for promotion. Full results still keep
 the conservative profile as the default unless every pre-registered ADR 0011
-gate passes on every repeat and dataset. Do not put live output, endpoint
-inventories, or provider credentials under `eval/results/`.
+gate passes on every repeat and dataset. Only redacted JSON and sanitized logs
+may be retained under `eval/results/`; never put raw live output, endpoint
+inventories, or provider credentials there.
 
 Use `python3 eval/check_redaction.py` (included in `make check`) to verify
 tracked evaluation JSON does not contain raw prompt/response or secret fields.

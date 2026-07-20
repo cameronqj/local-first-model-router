@@ -4,15 +4,52 @@ from __future__ import annotations
 
 from collections import OrderedDict
 from dataclasses import dataclass, field
-from typing import Literal, Optional
+from typing import Literal, Optional, Protocol
 
 from .backends import BackendTier
 from .classifier import RoutingDecision
+from .errors import SensitivityDetectorError
 
 RoutingProfile = Literal["conservative", "aggressive_local", "forced_premium", "forced_local"]
 ToolAuthority = Literal["none", "read_only", "write", "execute"]
 UnknownSensitivityMode = Literal["public", "local_only"]
 Sensitivity = Literal["public", "private", "confidential"]
+SensitivityDetectorMode = Literal["keyword", "presidio"]
+
+
+class SensitivityDetector(Protocol):
+    def detects(self, text: str) -> bool:
+        """Return whether local analysis found a PII signal."""
+
+
+class PresidioSensitivityDetector:
+    """Small adapter around Presidio's in-process AnalyzerEngine."""
+
+    def __init__(self) -> None:
+        try:
+            from presidio_analyzer import AnalyzerEngine
+        except ImportError as exc:
+            raise SensitivityDetectorError(
+                "Presidio is selected but presidio-analyzer is not installed; install the presidio extra"
+            ) from exc
+        try:
+            self._engine = AnalyzerEngine()
+        except Exception as exc:
+            raise SensitivityDetectorError(
+                "Presidio is selected but its local NLP engine could not be initialized"
+            ) from exc
+
+    def detects(self, text: str) -> bool:
+        try:
+            return bool(self._engine.analyze(text=text, language="en"))
+        except Exception as exc:
+            raise SensitivityDetectorError("Presidio analysis failed; request rejected") from exc
+
+
+def build_sensitivity_detector(mode: SensitivityDetectorMode) -> Optional[SensitivityDetector]:
+    if mode == "keyword":
+        return None
+    return PresidioSensitivityDetector()
 
 _SENSITIVITY_RANK: dict[str, int] = {"public": 0, "private": 1, "confidential": 2}
 
@@ -35,6 +72,7 @@ class RouterPolicy:
     max_local_tool_authority: ToolAuthority = "none"
     trust_tool_authority_header: bool = False
     unknown_sensitivity_mode: UnknownSensitivityMode = "public"
+    sensitivity_detector: SensitivityDetectorMode = "keyword"
     fallback_tiers: dict[BackendTier, tuple[BackendTier, ...]] = field(
         default_factory=lambda: {
             "local": ("cheap_remote",),
@@ -51,6 +89,8 @@ class RouterPolicy:
             raise ValueError(f"unknown local tool authority: {self.max_local_tool_authority}")
         if self.unknown_sensitivity_mode not in {"public", "local_only"}:
             raise ValueError(f"unknown sensitivity mode: {self.unknown_sensitivity_mode}")
+        if self.sensitivity_detector not in {"keyword", "presidio"}:
+            raise ValueError(f"unknown sensitivity detector: {self.sensitivity_detector}")
 
     def remote_allowed(self, sensitivity: str) -> bool:
         if not self.allow_remote:
@@ -81,6 +121,7 @@ def infer_sensitivity(
     explicit: Optional[str] = None,
     *,
     unknown_default: Literal["public", "private"] = "public",
+    detector: Optional[SensitivityDetector] = None,
 ) -> Literal["public", "private", "confidential"]:
     if explicit in {"public", "private", "confidential"}:
         return explicit  # type: ignore[return-value]
@@ -96,6 +137,8 @@ def infer_sensitivity(
     # Do not classify filesystem paths such as `/private/tmp/...` as private
     # user data. Require an actual privacy phrase instead of a bare substring.
     if any(marker in text for marker in ("internal report", "internal data", "private data", "private report", "customer data")):
+        return "private"
+    if detector is not None and detector.detects(text):
         return "private"
     return unknown_default
 
@@ -147,6 +190,35 @@ class SessionSensitivityStore:
 
     def __len__(self) -> int:
         return len(self._sensitivity)
+
+
+class ToolLoopAffinityStore:
+    """Bounded conversation-prefix hash to originating backend tier map."""
+
+    def __init__(self, max_entries: int = 4096) -> None:
+        if max_entries < 1:
+            raise ValueError("max_entries must be >= 1")
+        self.max_entries = max_entries
+        self._affinity: OrderedDict[str, BackendTier] = OrderedDict()
+
+    def get(self, key: Optional[str]) -> Optional[BackendTier]:
+        if not key:
+            return None
+        tier = self._affinity.get(key)
+        if tier is not None:
+            self._affinity.move_to_end(key)
+        return tier
+
+    def set(self, key: Optional[str], tier: BackendTier) -> None:
+        if not key:
+            return
+        self._affinity[key] = tier
+        self._affinity.move_to_end(key)
+        while len(self._affinity) > self.max_entries:
+            self._affinity.popitem(last=False)
+
+    def __len__(self) -> int:
+        return len(self._affinity)
 
 
 def resolve_tool_authority(
