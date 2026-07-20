@@ -704,7 +704,7 @@ per-route provider usage; no cache implementation or promotion claim is made.
 - **Topology:** conservative, aggressive-local, and forced-premium; five
   repeats; 14 tasks per arm/repeat; 210 completed task sessions; zero provider
   errors, task timeouts, or unhandled errors.
-- **Inference target:** `qwopus27-coder-mtp` at `192.168.1.161:8080`; the
+- **Inference target:** `qwopus27-coder-mtp` at `local-llama-host:8080`; the
   classifier remained on `127.0.0.1:8803`. No Nemotron traffic was generated.
 - **Accounting:** every observed route in every arm reported provider usage;
   all per-tier unreported rates were 0%. Streamed requests now request
@@ -739,7 +739,7 @@ remains deferred until complete usage accounting can measure tokens saved.
   local, rather than routing them to a remote tier?
 - **Configuration:** aggressive-local only; `max_local_tool_authority=execute`,
   trusted `X-Local-First-Tool-Authority: execute`, Qwopus pinned at
-  `192.168.1.161:8080`, five repeats, 14 tasks per repeat. No other arm was
+  `local-llama-host:8080`, five repeats, 14 tasks per repeat. No other arm was
   rerun; conservative and forced-premium values come from the archived
   ADR-0011 matrix.
 - **Shakedown:** 2/2 write/execute tasks completed locally with the
@@ -778,7 +778,7 @@ and [`adr-0011-aggressive-local-execute-2026-07-19.log`](../eval/results/adr-001
   read from the archived ADR-0011 baseline; they were not rerun.
 - **Configuration:** aggressive-local only; local tool authority set to
   `execute` and trusted from the harness header; Qwopus pinned at
-  `192.168.1.161:8080`; five repeats; 14 tasks per repeat. The classifier
+  `local-llama-host:8080`; five repeats; 14 tasks per repeat. The classifier
   remained on `127.0.0.1:8803`. No Nemotron traffic was generated.
 - **Provider diagnosis:** bounded provider-error capture exposed DeepSeek's
   response as the generic Console Go message `Error from provider (Console

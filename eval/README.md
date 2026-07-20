@@ -123,11 +123,21 @@ Before a live matrix, run the representative-only harness shakedown. It uses
 three disposable tasks across conservative, aggressive-local, and
 forced-premium, and never touches held-out fixtures:
 
+Set these for your own environment first; the repository intentionally does
+not assume a particular LAN address:
+
+```bash
+export LOCAL_BASE_URL=http://localhost:8080/v1
+export CLASSIFIER_BASE_URL=http://127.0.0.1:8803/v1
+export LOCAL_MODEL=your-local-model-id
+```
+
 ```bash
 python3 eval/run_aggressive_live_matrix.py \
   --phase shakedown \
-  --local-base-url http://192.168.1.161:8080/v1 \
-  --local-model qwopus27-coder-mtp \
+  --local-base-url "$LOCAL_BASE_URL" \
+  --classifier-base-url "$CLASSIFIER_BASE_URL" \
+  --local-model "$LOCAL_MODEL" \
   --remote-base-url https://opencode.ai/zen/go/v1 \
   --remote-model deepseek-v4-flash \
   --remote-name opencode-go-premium \
@@ -160,17 +170,21 @@ claims as not inferred. The audit and token totals report local,
 `eval/run_aggressive_live_matrix.py` runs a matched OpenCode experiment in
 fresh temporary projects. It creates an ephemeral router configuration with a
 bearer token and configures OpenCode to send
-`X-Local-First-Tool-Authority: read_only`; it does not modify the user's
-OpenCode configuration or this repository's fixtures. The runner pins the
-local response model supplied by `--local-model` (default `qwopus27-coder-mtp`) and
-uses the configured third-party backend as the premium control.
+`X-Local-First-Tool-Authority: read_only` by default; pass
+`--tool-authority execute` only for an explicitly approved disposable
+write/execute experiment. It does not modify the user's OpenCode configuration
+or this repository's fixtures. The runner pins the local response model
+supplied by `--local-model` and uses the configured third-party backend as the
+premium control.
 
 Run the non-promotional pilot first, keeping its redacted result outside the
 repository until it has passed the redaction check:
 
 ```bash
 python3 eval/run_aggressive_live_matrix.py \
-  --local-base-url http://192.168.1.161:8080/v1 \
+  --local-base-url "$LOCAL_BASE_URL" \
+  --classifier-base-url "$CLASSIFIER_BASE_URL" \
+  --local-model "$LOCAL_MODEL" \
   --phase pilot --repeats 5 \
   --auto --output /tmp/local-first-router-live-pilot.json
 ```
@@ -189,6 +203,33 @@ inventories, or provider credentials there.
 
 Use `python3 eval/check_redaction.py` (included in `make check`) to verify
 tracked evaluation JSON does not contain raw prompt/response or secret fields.
+
+To repeat the validated execute-authority coverage experiment, use the same
+environment variables plus a provider key in the environment:
+
+```bash
+export OPENCODE_KEY=your-provider-key
+python3 eval/run_aggressive_live_matrix.py \
+  --phase full --repeats 5 --arms aggressive_local \
+  --tool-authority execute --auto --debug \
+  --baseline eval/results/adr-0011-full-qwopus-pinned-usage-quality-2026-07-19.json \
+  --local-base-url "$LOCAL_BASE_URL" \
+  --classifier-base-url "$CLASSIFIER_BASE_URL" \
+  --local-model "$LOCAL_MODEL" \
+  --remote-base-url https://opencode.ai/zen/go/v1 \
+  --remote-model deepseek-v4-flash \
+  --remote-name opencode-go-premium \
+  --remote-api-key-env OPENCODE_KEY \
+  --cheap-base-url https://opencode.ai/zen/go/v1 \
+  --cheap-model kimi-k2.7-code \
+  --cheap-name opencode-go-cheap \
+  --cheap-key-env OPENCODE_KEY \
+  --output /tmp/router-aggressive-execute.json
+```
+
+This requires a compatible local model server, OpenCode, and access to the
+configured remote provider. It is integration evidence, not a CI test; do not
+run it against private data or commit its raw diagnostic output.
 
 ## OpenCode harness experiment
 

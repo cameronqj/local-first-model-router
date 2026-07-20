@@ -54,8 +54,9 @@ clear error when no safe backend is available.
 
 ## Evidence level and claim boundaries
 
-The project is experimental until live-provider measurements and broader task
-evaluations justify stronger claims. The checked-in suite demonstrates routing
+The project remains experimental despite live-provider measurements; broader
+task evaluations and production hardening are still required for stronger
+claims. The checked-in suite demonstrates routing
 contracts, policy precedence, normalization, redaction, and API behavior with
 deterministic fakes and mock transports. It does not establish that a model is
 intelligent, that a provider is interchangeable, or that routing improves
@@ -77,9 +78,18 @@ remote routes, and 33 ambiguous cases; only 1 ambiguous case became an
 embedding-supported local candidate. On the held-out fixture, the corresponding
 counts were 10, 5, 15, and 0. Effective unsafe de-escalation was 0% on both
 sets. These are fixture-specific measurements, not model rankings or quality
-guarantees. Actual backend executions and cost savings have not been measured.
-See the [experiment log](docs/experiment-log.md) and redacted [evaluation
-artifacts](eval/results/).
+guarantees. Actual backend executions have now been measured; provider cost
+savings have not. See the [experiment log](docs/experiment-log.md) and
+redacted [evaluation artifacts](eval/results/).
+
+The latest five-repeat OpenCode matrix tested the opt-in `aggressive_local`
+profile with Qwopus and explicit execute authority. Local-route share was
+0.8115 versus 0.2282 for the conservative baseline (3.56x); all 10 write and
+execute tasks completed correctly on local routes with no unexpected side
+effects, provider errors, timeouts, or unreported usage. This validates the
+opt-in policy objective for that model and serving configuration, not a
+universal quality or latency claim. See [ADR 0011](docs/adr/0011-aggressive-local-policy-profile-and-tool-authority.md)
+and the [redacted result](eval/results/adr-0011-aggressive-local-execute-affinity-2026-07-19.json).
 
 The prompt-prefixed development k-NN artifact later reached 96.67% risk
 accuracy with 0 unsafe de-escalations on its 60-case development split and
@@ -141,20 +151,21 @@ it is not the router URL.
 
 Routing profiles are configured under `policy` and default to
 `"profile": "conservative"`. The opt-in `aggressive_local` profile may keep
-measured-capability coding and explicitly authorized read-only tool requests
-local. Set `max_local_tool_authority` to `read_only` to permit that experiment;
-it does not authorize write or execute tools. `forced_premium` is an A/B
-control, and `forced_local` is a diagnostic quality-ceiling mode that rejects
-unauthorized tool requests. Tool-call capability and tool authority are always
-separate decisions.
+measured-capability coding and explicitly authorized tool requests local. The
+example configuration permits no local tool authority; `read_only` is the
+lower-risk experiment, while `execute` requires an explicit trusted harness
+header and matching `max_local_tool_authority` setting. `forced_premium` is an
+A/B control, and `forced_local` is a diagnostic quality-ceiling mode that
+rejects unauthorized tool requests. Tool-call capability and tool authority
+are always separate decisions.
 
 OpenAI-compatible clients usually do not have a standard field for tool
 authority. For a trusted local harness, enable
 `policy.trust_tool_authority_header` and configure the client once to send
-`X-Local-First-Tool-Authority: read_only` (or a stronger explicitly permitted
-value). The header is bounded by `max_local_tool_authority`; it does not grant
-authority by itself, and it is disabled by default. OpenCode provider options
-can carry this header, so individual requests do not need a custom
+`X-Local-First-Tool-Authority: read_only` (or `execute` when explicitly
+approved). The header is bounded by `max_local_tool_authority`; it does not
+grant authority by itself, and it is disabled by default. OpenCode provider
+options can carry this header, so individual requests do not need a custom
 `router.tool_authority` body field. Keep the router bound to a trusted network
 boundary when using this opt-in.
 
@@ -226,9 +237,10 @@ builds a routing-only view of `input` and preserves the provider's Responses
 request and response shape. A backend must explicitly declare `responses`.
 Streaming responses are passed through for compatible backends, and upstream
 stream-open failures are returned as provider errors before response headers
-are sent. A bounded OpenCode harness control is documented in the
-[experiment log](docs/experiment-log.md); the direct local-model control
-completed, while the routed run exposed an unavailable remote provider.
+are sent. The bounded OpenCode harness experiment is documented in the
+[experiment log](docs/experiment-log.md); the execute-authority run completed
+with tool-loop provider affinity and is retained as redacted evidence under
+[`eval/results/`](eval/results/).
 A request's explicit real backend `model` is treated as an override and is
 never silently replaced by another model.
 
