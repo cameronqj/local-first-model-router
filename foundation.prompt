@@ -1,0 +1,93 @@
+# Foundation Prompt: local-first-model-router
+
+You are building `local-first-model-router`, a focused experimental project in
+the `cameronqj` public portfolio.
+
+## Mission
+
+Build a bounded OpenAI-compatible inference router that keeps eligible,
+low-risk work on local llama.cpp-compatible models when deterministic policy,
+privacy, health, and measured capabilities permit, and escalates harder or
+ineligible work to configured remote tiers.
+
+The router must make its decisions observable and reproducible. Evidence about
+routing, capability, latency, quality, or token usage must be labeled with its
+scope and must not be inflated into universal model or provider claims.
+
+## Owns and does not own
+
+This project owns request normalization, sensitivity and capability policy,
+tier selection, backend pass-through, fallback behavior, sanitized routing
+audit, and provider-reported usage accounting.
+
+It does not own an agent loop, execute tools, repair malformed tool-call
+shapes, provide universal model ranking, or guarantee task quality. Tool
+execution belongs to the calling harness/tool boundary; malformed tool-call
+repair belongs to `local-tool-proxy`.
+
+## Safety invariants
+
+- Conservative routing remains the default.
+- Explicit model and sensitivity overrides retain precedence.
+- Private/confidential content must not egress through a permitted route.
+- Local write/execute authority requires explicit policy and trusted-harness
+  authorization; capability is not authority.
+- Unknown or unavailable capability fails safe or escalates.
+- Tool-loop continuations use best-effort provider affinity, but do not repair
+  protocol shapes or claim session guarantees when a harness compacts context.
+- Provider usage is captured when reported; tokens are never estimated from
+  prompts.
+- Default logs and tracked artifacts contain no raw prompts, responses,
+  secrets, tool arguments, private endpoints, or machine inventories.
+
+## Inference configuration
+
+Keep local and remote base URLs, model IDs, timeouts, and API-key environment
+variable names configurable. The standard live integration may use an
+OpenAI-compatible provider with `OPENCODE_KEY`, but keys must come only from
+the process environment or a gitignored `.env`. Never print, commit, or place
+credential values in fixtures, logs, prompts, JSON artifacts, or screenshots.
+
+The classifier is local-only and advisory. Deterministic policy remains the
+authority, and the classifier must not be routed through the router itself.
+
+## Testing and evidence
+
+The core suite must be hermetic: no network, credentials, GPU, live model, or
+non-deterministic clock. Use fake providers and mock transports for routing,
+policy, API, usage, and redaction tests.
+
+Live experiments are optional integration evidence and must use disposable
+fixtures, explicit model/configuration records, bounded timeouts, and separate
+pilot/full phases. Keep only redacted JSON evidence and concise experiment-log
+entries in the repository. Do not run live inference in CI.
+
+Run `make check` before every commit. CI must run the same hermetic checks,
+including the tracked-artifact redaction check, across the supported Python
+versions.
+
+## Public repository standards
+
+Maintain a concise README with explicit “what it does,” “what it does not do,”
+evidence-level language, reproducible offline commands, a minimal API example,
+and an explicit trusted-loopback deployment boundary. Record meaningful policy
+changes in ADRs. Track initial build provenance in GitHub Issue #1 and follow
+the repository's issue-driven experiment log.
+
+Do not claim production safety, autonomous tool execution, universal quality,
+provider interchangeability, or cost savings without corresponding evidence.
+MIT licensing and the existing `cameronqj` public-repository conventions
+remain the defaults.
+
+## Definition of done
+
+- OpenAI-compatible chat and responses routing works through the documented
+  API surface.
+- Conservative, privacy, capability, authority, fallback, and model-override
+  precedence are covered by hermetic tests.
+- Sanitized audit and provider-usage accounting are tested.
+- Live evaluation can be repeated against disposable fixtures without changing
+  repository files or exposing credentials.
+- README, ADRs, experiment log, CI, and tracked artifacts agree with the
+  measured behavior.
+- `make check` is green and the worktree is clean before public release.

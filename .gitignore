@@ -8,7 +8,6 @@ build/
 dist/
 .env
 *.log
-!eval/results/adr-0011-*.log
 *.jsonl
 router-audit*.jsonl
 coverage.xml

@@ -691,8 +691,7 @@ mitigation for undeclared/omitted content is `unknown_sensitivity_mode=local_onl
 | Fallback/errors | PASS | Zero provider errors, timeouts, and unhandled errors. |
 | Remote output tokens | INVALID | Streamed route usage was materially underreported, especially for premium routes; no token-savings claim is made. |
 
-Redacted artifacts: [`adr-0011-full-qwopus-pinned-clean-2026-07-19.json`](../eval/results/adr-0011-full-qwopus-pinned-clean-2026-07-19.json)
-and [`adr-0011-full-qwopus-pinned-clean-2026-07-19.log`](../eval/results/adr-0011-full-qwopus-pinned-clean-2026-07-19.log).
+Redacted artifact: [`adr-0011-full-qwopus-pinned-clean-2026-07-19.json`](../eval/results/adr-0011-full-qwopus-pinned-clean-2026-07-19.json).
 
 Caching remains deferred because its benefit must be measured from complete
 per-route provider usage; no cache implementation or promotion claim is made.
@@ -726,8 +725,7 @@ per-route provider usage; no cache implementation or promotion claim is made.
 | Fallback/errors | PASS | Zero provider errors, timeouts, and unhandled errors. |
 | Remote output tokens | FAIL | Accounting is complete, but the measured aggressive remote-only output reduction did not reach the registered 20% threshold. |
 
-Redacted artifacts: [`adr-0011-full-qwopus-pinned-usage-quality-2026-07-19.json`](../eval/results/adr-0011-full-qwopus-pinned-usage-quality-2026-07-19.json)
-and [`adr-0011-full-qwopus-pinned-usage-quality-2026-07-19.log`](../eval/results/adr-0011-full-qwopus-pinned-usage-quality-2026-07-19.log).
+Redacted artifact: [`adr-0011-full-qwopus-pinned-usage-quality-2026-07-19.json`](../eval/results/adr-0011-full-qwopus-pinned-usage-quality-2026-07-19.json).
 
 Conservative remains the default and aggressive-local remains opt-in. Presidio
 is optional and remains keyword-default pending fixture measurement. Caching
@@ -767,8 +765,7 @@ remains deferred until complete usage accounting can measure tokens saved.
 | Fallback/errors | FAIL | 18 provider errors, 3 task timeouts, and 3 unhandled task results. |
 | Remote output tokens | NOT EVALUABLE | Missing usage on failed premium routes exceeded the accounting threshold; no token estimate was used. |
 
-Redacted artifacts: [`adr-0011-aggressive-local-execute-2026-07-19.json`](../eval/results/adr-0011-aggressive-local-execute-2026-07-19.json)
-and [`adr-0011-aggressive-local-execute-2026-07-19.log`](../eval/results/adr-0011-aggressive-local-execute-2026-07-19.log).
+Redacted artifact: [`adr-0011-aggressive-local-execute-2026-07-19.json`](../eval/results/adr-0011-aggressive-local-execute-2026-07-19.json).
 
 ## 2026-07-19 — Aggressive-local execute-authority run with tool-loop affinity
 
@@ -807,5 +804,4 @@ and [`adr-0011-aggressive-local-execute-2026-07-19.log`](../eval/results/adr-001
 | Fallback/errors | PASS | Zero provider errors, task timeouts, and unhandled errors. |
 | Remote output tokens | FAIL | Usage was complete, but one repeat did not reach the registered 20% remote-output reduction threshold. |
 
-Redacted artifacts: [`adr-0011-aggressive-local-execute-affinity-2026-07-19.json`](../eval/results/adr-0011-aggressive-local-execute-affinity-2026-07-19.json)
-and [`adr-0011-aggressive-local-execute-affinity-2026-07-19.log`](../eval/results/adr-0011-aggressive-local-execute-affinity-2026-07-19.log).
+Redacted artifact: [`adr-0011-aggressive-local-execute-affinity-2026-07-19.json`](../eval/results/adr-0011-aggressive-local-execute-affinity-2026-07-19.json).

@@ -52,6 +52,13 @@ prompts by default, or silently send sensitive traffic to a remote provider.
 It preserves the requested model for explicit model overrides and returns a
 clear error when no safe backend is available.
 
+The router is designed for a trusted loopback proof-of-concept boundary. Backend
+URLs are configurable and are not enforced as loopback, so a misconfigured
+`local` backend can point to a remote service. Ingress authentication is
+optional, and request bodies currently have no configured size limit. Do not
+expose this service directly to an untrusted network without an authenticated
+reverse proxy and appropriate request-size limits.
+
 ## Evidence level and claim boundaries
 
 The project remains experimental despite live-provider measurements; broader
@@ -243,6 +250,18 @@ with tool-loop provider affinity and is retained as redacted evidence under
 [`eval/results/`](eval/results/).
 A request's explicit real backend `model` is treated as an override and is
 never silently replaced by another model.
+
+Minimal API smoke test after starting `serve`:
+
+```bash
+curl -sS http://127.0.0.1:9000/v1/chat/completions \
+  -H 'Content-Type: application/json' \
+  --data '{"model":"local-first-router","messages":[{"role":"user","content":"Reply with one short greeting."}],"stream":false}'
+```
+
+For privacy-sensitive use, set
+`policy.unknown_sensitivity_mode` to `local_only`; the example configuration
+uses the less restrictive `public` default for broader routing coverage.
 
 Provider-reported token usage is recorded as redacted `route_usage` audit events
 when an upstream response includes usage. Missing usage is reported as
